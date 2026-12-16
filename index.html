@@ -236,9 +236,12 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
  <div class="acts"><button type="button" class="del" id="fDel">삭제</button><span style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end"><button type="button" id="fAgain">저장하고 하나 더</button><button class="pri" id="fSave">저장</button></span></div>
 </form></dialog>
 <dialog id="invDlg"><form method="dialog" style="text-align:center">
- <h2>가족 초대 코드</h2><p style="margin:0;color:var(--mute)">아내분이 이 사이트를 열고 "초대 코드로 참여"에 입력하면 됩니다. 휴대폰을 바꾸거나 앱 데이터를 지웠을 때도 이 코드로 다시 들어오면 돼요.</p>
- <div id="invCode" style="font-size:40px;font-weight:800;letter-spacing:.08em"></div>
- <div class="acts" style="justify-content:center"><button type="button" class="pri" id="invCopy">코드 복사</button><button>닫기</button></div>
+ <h2>가족 초대</h2><p style="margin:0;color:var(--mute)">아래 링크를 카톡이나 문자로 보내 주세요. 받은 사람이 링크를 누르면 코드가 자동으로 들어가서 바로 같은 냉장고를 함께 써요.</p>
+ <div id="invLink" style="font-size:14px;word-break:break-all;background:var(--soft);border-radius:10px;padding:10px"></div>
+ <div class="acts" style="justify-content:center"><button type="button" class="pri" id="invShare">링크 보내기</button><button type="button" id="invLinkCopy">링크 복사</button></div>
+ <p style="margin:8px 0 0;color:var(--mute);font-size:13px">초대 코드 (직접 입력할 때)</p>
+ <div id="invCode" style="font-size:32px;font-weight:800;letter-spacing:.08em"></div>
+ <div class="acts" style="justify-content:center"><button type="button" id="invCopy">코드 복사</button><button>닫기</button></div>
 </form></dialog>
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 

@@ -33,7 +33,8 @@ function listen(){
 async function enter(){
  const{data,error}=await sb.from('members').select('household_id, households(id,name,invite_code)').eq('user_id',session.user.id).limit(1);
  if(error){sync('연결 실패: 새로고침해 주세요',1);return}
- if(!data.length||!data[0].households){show('hhView');sync('냉장고를 만들거나 초대 코드로 참여해 주세요');return}
+ if(!data.length||!data[0].households){show('hhView');sync('냉장고를 만들거나 초대 코드로 참여해 주세요');if(joinCode){$('#hhCode').value=joinCode.toUpperCase();clearJoin();$('#hhJoin').click()}return}
+ if(joinCode){clearJoin()}
  hh=data[0].households;show('appView');await loadItems();listen();
 }
 // 회원가입 없이: 처음 열면 이 기기에 익명 계정을 자동으로 만들고, 초대 코드로 냉장고에 연결
@@ -61,9 +62,16 @@ $('#hhCreate').addEventListener('click',async()=>{msg('#hhMsg','만드는 중…
  if(error)msg('#hhMsg',error.message,1);else{msg('#hhMsg','');hh=data;show('appView');await loadItems();listen();showInvite()}});
 $('#hhJoin').addEventListener('click',async()=>{msg('#hhMsg','참여 중…');const{data,error}=await sb.rpc('join_household',{p_code:$('#hhCode').value});
  if(error)msg('#hhMsg',error.message.includes('초대')?'초대 코드가 맞지 않아요.':error.message,1);else{msg('#hhMsg','');hh=data;show('appView');await loadItems();listen()}});
-function showInvite(){if(!hh)return;$('#invCode').textContent=hh.invite_code;$('#invDlg').showModal()}
+const invLink=()=>location.origin+'/?join='+encodeURIComponent(hh.invite_code);
+function showInvite(){if(!hh)return;$('#invCode').textContent=hh.invite_code;$('#invLink').textContent=invLink();$('#invCopy').textContent='코드 복사';$('#invLinkCopy').textContent='링크 복사';$('#invShare').hidden=!navigator.share;$('#invDlg').showModal()}
+async function copyTxt(t,btn){try{await navigator.clipboard.writeText(t)}catch(e){const x=document.createElement('textarea');x.value=t;document.body.append(x);x.select();document.execCommand('copy');x.remove()}btn.textContent='복사됨 ✓'}
+$('#invLinkCopy').addEventListener('click',()=>copyTxt(invLink(),$('#invLinkCopy')));
+$('#invShare').addEventListener('click',async()=>{try{await navigator.share({title:'우리집 냉장고',text:`우리집 냉장고 같이 써요! 링크를 누르면 바로 연결돼요.`,url:invLink()})}catch(e){}});
+// 초대 링크(?join=코드)로 들어오면 코드 자동 입력 후 바로 참여
+const joinCode=new URLSearchParams(location.search).get('join');
+function clearJoin(){if(joinCode)history.replaceState(null,'',location.pathname)}
 $('#inviteBtn').addEventListener('click',()=>{if(hh)showInvite();else show('hhView')});
-$('#invCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(hh.invite_code);$('#invCopy').textContent='복사됨'}catch(e){}});
+$('#invCopy').addEventListener('click',()=>copyTxt(hh.invite_code,$('#invCopy')));
 $('#logoutBtn').hidden=true;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
