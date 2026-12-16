@@ -81,25 +81,42 @@ const KINDS=['전체','재료','완성 요리','레토르트·간편식'];
 const kindOf=i=>i.kind||'재료';
 function cls(d){return d===null?'none':d<0?'over':d<=3?'soon':''}
 function ddText(d){return d===null?'기한 없음':d<0?`${-d}일 지남`:d===0?'오늘까지':'D-'+d}
+// 유통기한을 안 적은 재료: 넣은 날 + 재료별 보통 보관 기간으로 "오래됐는지" 판단
+function shelf(i){if(i.exp||!i.buy)return null;const g=guess(i.name),pl=i.place||'냉장';let d=g?g[3]:kindOf(i)==='완성 요리'?(pl==='냉동'?30:3):null;if(d==null)return null;
+ if(g&&pl==='냉동'&&g[2]!=='냉동')d=Math.max(d*8,30);else if(g&&g[2]==='냉동'&&pl!=='냉동')d=Math.min(d,2);return d}
+function est(i){const d=shelf(i);if(d==null)return null;const age=Math.max(0,-dleft(i.buy));return{age,d,left:d-age}}
+function alertOf(i){const d=dleft(i.exp);
+ if(d!==null){if(d<0)return{lv:'over',t:`유통기한 ${-d}일 지남`};if(d<=2)return{lv:'soon',t:d===0?'오늘까지 먹어야 해요':`유통기한 ${d}일 남음`};return null}
+ const e=est(i);if(!e)return null;if(e.left<0)return{lv:'over',t:`넣은 지 ${e.age}일째 · 보통 ${e.d}일 안에 먹어요`};if(e.left<=1)return{lv:'soon',t:`넣은 지 ${e.age}일째 · 보통 ${e.d}일 가요`};return null}
+const sortKey=i=>{const d=dleft(i.exp);if(d!==null)return d;const e=est(i);return e?e.left:1e4};
+const ALK='alert-hide-v1';
+function renderAlerts(all){
+ const box=$('#alerts');const a=all.map(i=>({i,a:alertOf(i)})).filter(x=>x.a).sort((x,y)=>sortKey(x.i)-sortKey(y.i));
+ const sig=today()+':'+a.map(x=>x.i.id).join(',');let hid='';try{hid=localStorage.getItem(ALK)||''}catch(e){}
+ if(!a.length||hid===sig){box.hidden=true;box.innerHTML='';return}
+ const nOver=a.filter(x=>x.a.lv==='over').length;
+ box.hidden=false;box.className='alerts'+(nOver?' bad':'');box.dataset.sig=sig;
+ box.innerHTML=`<div class="ah"><b>⚠️ 확인해 볼 것 ${a.length}개</b><button type="button" data-al="hide" aria-label="오늘은 숨기기">오늘은 그만</button></div><ul>${a.slice(0,5).map(x=>`<li data-al="edit" data-id="${esc(x.i.id)}" class="${x.a.lv}"><span>${esc(x.i.name)}</span><small>${esc(x.a.t)}</small></li>`).join('')}</ul>${a.length>5?`<button type="button" data-al="all" class="more">${a.length-5}개 더 보기</button>`:''}`;
+}
 function fmtQ(n){return n==null||n===''?'':(+n%1?(+n).toFixed(1):+n)}
 const md=s=>{if(!s)return'';const[,m,d]=s.split('-');return `${+m}/${+d}`};
 function quickHTML(){const have=new Set(Object.values(items).map(i=>i.name));return QUICK.filter(n=>!have.has(n)).slice(0,14).map(n=>`<button type="button" data-quick="${esc(n)}">+ ${esc(n)}</button>`).join('')}
 function render(){
  const all=Object.values(items);
- const soon=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d>=0&&d<=3}).length,over=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d<0}).length;
+ const soon=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d>=0&&d<=3}).length,over=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d<0}).length,warnN=all.filter(i=>alertOf(i)||(dleft(i.exp)!==null&&dleft(i.exp)<=3)).length;renderAlerts(all);
  $('#sTotal').textContent=all.length;$('#sSoon').textContent=soon;$('#sOver').textContent=over;
  $('#sSoonB').classList.toggle('alert',soon>0);$('#sOverB').classList.toggle('alert',over>0);
  $('#kinds').innerHTML=KINDS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===kind}">${k==='레토르트·간편식'?'간편식':k}<small>${k==='전체'?all.length:all.filter(i=>kindOf(i)===k).length}</small></button>`).join('');
- $('#tabs').innerHTML=PLACES.map(p=>{const n=p==='임박'?soon+over:p==='전체'?0:all.filter(i=>(i.place||'냉장')===p).length;return `<button type="button" data-p="${p}" aria-pressed="${p===place}">${p==='임박'?'⚠️ 임박·지남':p}${n?`<small>${n}</small>`:''}</button>`}).join('');
+ $('#tabs').innerHTML=PLACES.map(p=>{const n=p==='임박'?warnN:p==='전체'?0:all.filter(i=>(i.place||'냉장')===p).length;return `<button type="button" data-p="${p}" aria-pressed="${p===place}">${p==='임박'?'⚠️ 임박·지남':p}${n?`<small>${n}</small>`:''}</button>`}).join('');
  const q=$('#q').value.trim();
- let l=all.filter(i=>(kind==='전체'||kindOf(i)===kind)&&(place==='전체'||(place==='임박'?(dleft(i.exp)!==null&&dleft(i.exp)<=3):(i.place||'냉장')===place))&&(!q||i.name.includes(q)));
- l.sort((a,b)=>(dleft(a.exp)??1e4)-(dleft(b.exp)??1e4)||a.name.localeCompare(b.name,'ko'));
+ let l=all.filter(i=>(kind==='전체'||kindOf(i)===kind)&&(place==='전체'||(place==='임박'?(!!alertOf(i)||(dleft(i.exp)!==null&&dleft(i.exp)<=3)):(i.place||'냉장')===place))&&(!q||i.name.includes(q)));
+ l.sort((a,b)=>sortKey(a)-sortKey(b)||a.name.localeCompare(b.name,'ko'));
  if(!l.length){$('#list').innerHTML=all.length?`<div class="empty"><p>조건에 맞는 게 없어요.</p><button type="button" data-reset>필터 지우기</button></div>`:`<div class="empty"><p><b>냉장고가 비어 있어요.</b><br>자주 넣는 재료를 눌러 바로 넣거나, 아래 <b>+ 추가</b>로 직접 적어 보세요.</p><div class="quick">${quickHTML()}</div></div>`;return}
  $('#list').innerHTML=l.map(i=>{
-  const d=dleft(i.exp),full=+i.full||+i.qty||0,pct=full?Math.max(0,Math.min(100,(+i.qty||0)/full*100)):0;
+  const d=dleft(i.exp),e=d===null?est(i):null,ec=e?(e.left<0?'over':e.left<=1?'soon':'none'):cls(d),et=e?(e.left<0?`${e.age}일째 ⚠`:`넣은 지 ${e.age}일`):ddText(d),full=+i.full||+i.qty||0,pct=full?Math.max(0,Math.min(100,(+i.qty||0)/full*100)):0;
   const meta=[i.place||'냉장',i.buy?md(i.buy)+' 넣음':'',i.exp?'기한 '+md(i.exp):'',i.memo].filter(Boolean).map(esc).join(' · ');
-  return `<div class="it ${cls(d)}" data-id="${esc(i.id)}" data-act="edit" role="button" tabindex="0" aria-label="${esc(i.name)} 수정">
-   <div><div class="nm">${esc(i.name)}${kindOf(i)!=='재료'?`<span class="kd">${kindOf(i)==='레토르트·간편식'?'간편식':esc(kindOf(i))}</span>`:''}</div><div class="meta">${meta}</div></div><div class="dd">${ddText(d)}</div>
+  return `<div class="it ${ec}" data-id="${esc(i.id)}" data-act="edit" role="button" tabindex="0" aria-label="${esc(i.name)} 수정">
+   <div><div class="nm">${esc(i.name)}${kindOf(i)!=='재료'?`<span class="kd">${kindOf(i)==='레토르트·간편식'?'간편식':esc(kindOf(i))}</span>`:''}</div><div class="meta">${meta}</div></div><div class="dd" ${e?`title="보통 ${e.d}일 안에 먹어요"`:''}>${et}</div>
    <div class="qty"><button type="button" data-act="minus" aria-label="${esc(i.name)} 줄이기">−</button><span class="q">${esc(fmtQ(i.qty))}${esc(i.unit||'')}</span><button type="button" data-act="plus" aria-label="${esc(i.name)} 늘리기">+</button><span class="meter${pct<=25?' low':''}" title="남은 비율 ${Math.round(pct)}%"><i style="width:${pct}%"></i></span></div></div>`}).join('')+(all.length<6&&!q&&quickHTML()?`<div class="empty" style="padding-top:12px"><p style="font-size:14px">자주 넣는 재료 — 누르면 바로 들어가요</p><div class="quick">${quickHTML()}</div></div>`:'');
 }
 
@@ -164,6 +181,10 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(save()){dlg.close(
 $('#fAgain').addEventListener('click',()=>{const n=$('#fName').value.trim();if(save()){openDlg();toast(`${n} 넣었어요 · 다음 것을 적어 주세요`)}});
 $('#fDel').addEventListener('click',()=>{if(!editing)return;toast(`${editing.name} 삭제됨`,{...editing});del(editing.id);dlg.close()});
 $('#list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.it')){e.preventDefault();e.target.click()}});
+$('#alerts').addEventListener('click',e=>{const t=e.target.closest('[data-al]');if(!t)return;const k=t.dataset.al;
+ if(k==='hide'){try{localStorage.setItem(ALK,$('#alerts').dataset.sig)}catch(x){}render()}
+ else if(k==='edit'){const it=items[t.dataset.id];if(it)openDlg(it)}
+ else{place='임박';kind='전체';$('#q').value='';render()}});
 $('#stats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;place=b.dataset.f;kind='전체';$('#q').value='';render();setTab('fridge');$('#invPanel').scrollIntoView({behavior:'smooth',block:'start'})});
 function setTab(t){document.body.dataset.tab=t;for(const x of $('#tabbar').children){if(x.dataset.t===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}
  if(t==='rec'&&!$('#recipes').children.length&&Object.keys(items).length)$('#recBtn').click();scrollTo(0,0)}

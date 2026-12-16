@@ -116,6 +116,13 @@ main{padding:20px 0 60px}
 .meter i{display:block;height:100%;background:var(--main)}
 .meter.low i{background:var(--warn)}
 .empty{color:var(--mute);padding:20px 4px;text-align:center}
+.alerts{border:1px solid var(--warn);background:light-dark(#fff4ec,#2a1a10);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.alerts.bad{border-color:var(--bad);background:light-dark(#fff0f2,#2a1015)}
+.alerts .ah{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.alerts .ah button,.alerts .more{min-height:32px;padding:0 10px;font-size:13px;background:transparent;color:var(--mute)}
+.alerts ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}
+.alerts li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-top:1px dashed var(--line);cursor:pointer}
+.alerts li span{font-weight:700}.alerts li small{color:var(--warn);text-align:right;font-size:13px}.alerts li.over small{color:var(--bad)}
 .empty p{margin:0 0 12px}
 .quick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .quick button{min-height:36px;padding:0 12px;font-size:14px;background:var(--card);border:1px solid var(--line)}
@@ -139,6 +146,7 @@ main{padding:20px 0 60px}
 <main id="appView" hidden><div class="wrap grid">
 <section class="panel" id="invPanel" aria-labelledby="h-inv">
  <h2 id="h-inv">냉장고 목록</h2>
+ <div id="alerts" hidden></div>
  <div class="bar"><input id="q" type="search" placeholder="🔍 이름으로 찾기"><button class="pri" id="addBtn">+ 추가</button></div>
  <div class="tabs" id="kinds"></div>
  <div class="tabs" id="tabs"></div>
