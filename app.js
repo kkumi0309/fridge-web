@@ -117,48 +117,83 @@ $('#fDel').addEventListener('click',()=>{if(!editing)return;toast(`${editing.nam
 function toast(msg,restore){undo=restore;$('#tMsg').textContent=msg;$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',6000)}
 $('#tUndo').addEventListener('click',()=>{if(undo)put(undo);undo=null;$('#toast').style.display='none'});
 
-// ---- recipes ----
-const BASIC=[
- {name:'김치볶음밥',time:'15분',need:['김치','밥','계란'],steps:['김치를 잘게 썰어 기름에 볶는다.','밥을 넣고 고루 볶은 뒤 간장으로 간한다.','계란 프라이를 올린다.']},
- {name:'계란말이',time:'10분',need:['계란','대파'],steps:['계란을 풀고 다진 파, 소금을 넣는다.','약불 팬에 얇게 부어 말아가며 익힌다.']},
- {name:'된장찌개',time:'25분',need:['된장','두부','애호박','양파'],steps:['물에 된장을 풀어 끓인다.','양파, 애호박을 넣고 끓인다.','두부를 넣고 5분 더 끓인다.']},
- {name:'제육볶음',time:'30분',need:['돼지고기','고추장','양파','대파'],steps:['고기에 고추장, 간장, 설탕, 다진 마늘을 버무린다.','양파와 함께 센불에 볶고 파를 넣어 마무리한다.']},
- {name:'두부조림',time:'20분',need:['두부','간장','대파'],steps:['두부를 도톰하게 썰어 노릇하게 굽는다.','간장, 고춧가루, 물, 파 양념을 붓고 졸인다.']},
- {name:'감자채볶음',time:'15분',need:['감자','양파'],steps:['감자를 채 썰어 물에 헹군다.','양파와 함께 볶고 소금으로 간한다.']},
- {name:'참치마요덮밥',time:'10분',need:['참치','밥','마요네즈','계란'],steps:['참치 기름을 빼고 간장, 마요네즈와 섞는다.','밥 위에 스크램블 에그와 참치를 올린다.']},
- {name:'어묵볶음',time:'15분',need:['어묵','양파'],steps:['어묵을 썰어 데친다.','양파와 볶다가 간장, 올리고당으로 간한다.']},
- {name:'토마토 계란볶음',time:'10분',need:['토마토','계란','대파'],steps:['계란을 반숙으로 볶아 덜어둔다.','토마토를 볶다 계란을 다시 넣고 소금, 설탕으로 간한다.']},
- {name:'라면 업그레이드',time:'10분',need:['라면','계란','대파'],steps:['라면을 끓이다 계란과 파를 넣는다.']}
-];
+// ---- recipes: 기본 레시피 DB + 식약처 레시피 DB (API 비용 없음) ----
+const STAPLE=['소금','간장','국간장','진간장','설탕','식용유','기름','참기름','들기름','후추','깨','통깨','식초','물','다진마늘','마늘','고춧가루','올리고당','물엿','맛술','미림','육수','멸치육수'];
+const ALIAS=[['계란','달걀'],['돼지고기','삼겹살','목살','앞다리','뒷다리','항정살','대패','돼지'],['소고기','쇠고기','차돌','양지','우둔','등심','안심','불고기용'],['닭고기','닭가슴살','닭다리','닭봉','닭안심','닭'],['다진고기','다짐육','간고기','다진 고기'],['대파','쪽파','파'],['햄','스팸','런천미트'],['소시지','비엔나','후랑크'],['파스타','스파게티','펜네'],['소면','국수','중면'],['우동면','우동'],['짜장라면','짜파게티'],['라면'],['고추','청양고추','풋고추'],['버섯','표고','새송이','팽이','느타리','양송이'],['김치','묵은지','배추김치'],['새우','칵테일새우'],['치즈','슬라이스치즈','모짜렐라','모차렐라'],['떡','떡볶이떡','가래떡','떡국떡'],['어묵','오뎅'],['식빵','빵'],['밥','햇반','즉석밥'],['토마토소스','파스타소스'],['카레','카레가루'],['만두','교자'],['참치','참치캔'],['양상추','상추']];
+const EXACT=new Set(['고추','파','밥','떡','빵','닭','김','배','무']);
+const aliasHit=(s,a)=>{a=a.replace(/\s/g,'');return s===a||(!EXACT.has(a)&&a.length>=2&&s.includes(a))};
+const canon=s=>{s=String(s||'').replace(/\s/g,'');for(const g of ALIAS)if(g.some(a=>aliasHit(s,a)))return g[0];return s};
+const tokens=p=>String(p).split(/[,·:()\[\]\/]+|\s+/).map(t=>t.replace(/[\d.]+.*$/,'').trim()).filter(t=>t.length>=1);
+const isStaple=s=>STAPLE.includes(String(s).replace(/\s/g,''));
+let RECIPES=null,FS=null,recList=[],recPage=0;
+async function loadRecipes(){
+ if(!RECIPES){try{RECIPES=await (await fetch('/recipes.json')).json()}catch(e){RECIPES=[]}}
+ if(!FS){
+  try{const c=JSON.parse(localStorage.getItem('fs-v1')||'null');if(c&&Date.now()-c.t<7*864e5)FS=c.r}catch(e){}
+  if(!FS){try{const r=await fetch('/api/foodsafety');if(r.ok){FS=(await r.json()).recipes||[];try{localStorage.setItem('fs-v1',JSON.stringify({t:Date.now(),r:FS}))}catch(e){}}else FS=[]}catch(e){FS=[]}}
+ }
+}
+function fridge(){ // 기한 지난 것 제외, 이름별 남은 날짜
+ return Object.values(items).filter(i=>kindOf(i)==='재료'&&(dleft(i.exp)??0)>=0).map(i=>({name:i.name,c:canon(i.name),d:dleft(i.exp)}));
+}
+function hasIng(F,ing){const c=canon(ing);return F.find(f=>f.c===c||(f.name.length>=2&&!EXACT.has(f.name)&&ing.includes(f.name))||(ing.length>=2&&!EXACT.has(ing)&&f.name.includes(ing)))}
+const urg=f=>f.d===null?0:f.d<=3?1.5:f.d<=7?.5:0;
+function okType(r,type,src){
+ if(!type)return src==='fs'?r.c!=='후식':true;
+ if(type==='간단한 안주')return src==='db'&&r.g.includes('안주');
+ if(type==='아이 반찬')return src==='db'?r.g.includes('아이'):r.c==='반찬';
+ return src==='db'?r.t===type:type==='한식'&&r.c!=='후식';
+}
+function okTime(r,time,src){if(!time)return true;if(src==='fs')return false;return r.m<=({'15분':15,'30분':30,'1시간':60}[time]||999)}
+function scoreAll(type,time){
+ const F=fridge(),out=[];
+ for(const r of RECIPES||[]){
+  if(!okType(r,type,'db')||!okTime(r,time,'db'))continue;
+  const mains=r.i.filter(x=>!isStaple(x)),hitM=[],miss=[];let u=0;
+  for(const x of mains){const f=hasIng(F,x);if(f){hitM.push(f.name);u+=urg(f)}else miss.push(x)}
+  if(!hitM.length||hitM.length/mains.length<.5)continue;
+  const hitO=[];for(const x of r.o){if(isStaple(x))continue;const f=hasIng(F,x);if(f&&!hitM.includes(f.name)){hitO.push(f.name);u+=urg(f)/2}}
+  out.push({name:r.n,src:'기본 레시피',time:r.m+'분',uses:[...hitM,...hitO],missing:miss,steps:r.s,score:hitM.length/mains.length*3+hitO.length*.4+u});
+ }
+ for(const r of FS||[]){
+  if(!okType(r,type,'fs')||!okTime(r,time,'fs'))continue;
+  const used=[];let u=0;
+  if(!r._t)r._t=tokens(r.p);
+  for(const f of F){const names=[...(ALIAS.find(g=>g[0]===f.c)||[]),f.name];if(r._t.some(t=>names.some(a=>t===a||(a.length>=2&&(t.endsWith(a)||t.startsWith(a))&&!/(장|가루|소스|즙|액젓|기름)$/.test(t.slice(a.length)))))){used.push(f.name);u+=urg(f)}}
+  if(used.length<2&&!(used.length===1&&u>=1.5))continue;
+  out.push({name:r.n,src:'식약처 레시피',time:r.w||'',uses:used,missing:[],parts:r.p,steps:r.s,score:used.length*.9+u});
+ }
+ const seen=new Set();
+ return out.sort((a,b)=>b.score-a.score).filter(r=>{const k=r.name.replace(/\s/g,'');if(seen.has(k))return false;seen.add(k);return true});
+}
+const mkLink=q=>'https://www.10000recipe.com/recipe/list.html?q='+encodeURIComponent(q);
 function recCard(r){
  const hot=new Set(Object.values(items).filter(i=>{const d=dleft(i.exp);return d!==null&&d<=3}).map(i=>i.name));
- return `<article class="rc"><h3>${esc(r.name)}</h3><div class="tm">${esc(r.time||'')}${r.why?' · '+esc(r.why):''}</div>
+ return `<article class="rc"><h3>${esc(r.name)}</h3><div class="tm">${esc(r.src)}${r.time?' · '+esc(r.time):''}${r.why?' · '+esc(r.why):''}</div>
   <div class="chips">${(r.uses||[]).map(u=>`<span class="chip ${hot.has(u)?'hot':''}">${esc(u)}</span>`).join('')}${(r.missing||[]).map(m=>`<span class="chip miss">+ ${esc(m)}</span>`).join('')}</div>
-  <details><summary>만드는 법 보기</summary><ol>${(r.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details></article>`;
+  <details><summary>만드는 법 보기</summary>${r.parts?`<p class="note">재료: ${esc(r.parts)}</p>`:''}<ol>${(r.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
+  ${/레시피$/.test(r.src)?`<a class="ext" href="${mkLink(r.name)}" target="_blank" rel="noopener">만개의레시피에서 '${esc(r.name)}' 더 보기 →</a>`:''}</article>`;
 }
-function basicRecs(){
- const names=Object.values(items).filter(i=>kindOf(i)!=='완성 요리').map(i=>i.name);
- const has=n=>names.some(x=>x.includes(n)||n.includes(x));
- return BASIC.map(r=>({...r,uses:r.need.filter(has),missing:r.need.filter(n=>!has(n))})).filter(r=>r.uses.length).sort((a,b)=>b.uses.length/b.need.length-a.uses.length/a.need.length).slice(0,5);
+function readyCards(){
+ return Object.values(items).filter(i=>kindOf(i)!=='재료'&&(dleft(i.exp)??0)>=0).sort((a,b)=>(dleft(a.exp)??1e4)-(dleft(b.exp)??1e4)).slice(0,3).map(i=>({name:i.name,src:kindOf(i),time:'5~10분',why:(i.exp?ddText(dleft(i.exp))+' · ':'')+'그대로 데워 먹기',uses:[i.name],steps:[i.place==='냉동'?'냉장실에서 해동하거나 전자레인지 해동 기능을 쓴다.':'용기째 꺼내 덜어 담는다.','전자레인지나 냄비로 속까지 충분히 데운다.']}));
 }
+function showRecs(){
+ const box=$('#recipes'),PER=6,slice=recList.slice(recPage*PER,recPage*PER+PER);
+ const F=fridge().sort((a,b)=>(a.d??1e4)-(b.d??1e4)).slice(0,3).map(f=>f.name);
+ const top=F.length?`<a class="ext" href="${mkLink(F.join(' '))}" target="_blank" rel="noopener">만개의레시피에서 '${esc(F.join(' '))}'(으)로 검색 →</a>`:'';
+ const ready=recPage===0&&!$('#rType').value?readyCards():[];
+ const fsNote=FS&&FS.length?`기본 레시피 ${RECIPES.length}개 + 식약처 레시피 ${FS.length}개에서 골랐어요.`:`기본 레시피 ${RECIPES?RECIPES.length:0}개에서 골랐어요.`;
+ if(!slice.length&&!ready.length){box.innerHTML=`<p class="note">조건에 맞는 레시피가 없어요. 종류나 시간을 바꿔 보세요.</p>${top}`;return}
+ box.innerHTML=`<p class="note">${fsNote}</p>${top}`+[...ready,...slice].map(recCard).join('')+(recList.length>(recPage+1)*PER?`<button type="button" id="recMore">다른 메뉴 더 보기 (${recPage+1}/${Math.ceil(recList.length/PER)})</button>`:(recPage>0?`<button type="button" id="recMore">처음 추천으로</button>`:''));
+}
+$('#recipes').addEventListener('click',e=>{if(e.target.id==='recMore'){recPage=recList.length>(recPage+1)*6?recPage+1:0;showRecs();$('#recipes').scrollIntoView({block:'start'})}});
 let busy=false;
 $('#recBtn').addEventListener('click',async()=>{
- if(busy)return;const all=Object.values(items);const box=$('#recipes');
- if(!all.length){box.innerHTML='<p class="note">재료를 먼저 등록해 주세요.</p>';return}
- busy=true;$('#recBtn').textContent='추천 만드는 중…';box.innerHTML='<p class="note">냉장고를 살펴보는 중이에요…</p>';
- try{
-  const inv=all.map(i=>({kind:kindOf(i),name:i.name,qty:i.qty,unit:i.unit||'',place:i.place||'냉장',daysLeft:dleft(i.exp)}));
-  const res=await fetch('/api/recipes',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({items:inv,type:$('#rType').value,time:$('#rTime').value})});
-  if(res.status===429)throw{code:'rate_limited'};
-  if(!res.ok)throw{code:'http'};
-  const r=await res.json();const list=Array.isArray(r)?r:(r&&r.recipes)||[];
-  if(!list.length)throw{code:'empty'};
-  box.innerHTML=list.map(recCard).join('');
- }catch(e){
-  const ready=Object.values(items).filter(i=>kindOf(i)!=='재료'&&(dleft(i.exp)??0)>=0).sort((a,b)=>(dleft(a.exp)??1e4)-(dleft(b.exp)??1e4)).slice(0,3).map(i=>({name:i.name,time:'5~10분',why:kindOf(i)+(i.exp?' · '+ddText(dleft(i.exp)):'')+' · 그대로 데워 먹기',uses:[i.name],steps:[i.place==='냉동'?'냉장실에서 해동하거나 전자레인지 해동 기능을 쓴다.':'용기째 꺼내 덜어 담는다.','전자레인지나 냄비로 속까지 충분히 데운다.']}));
-  const b=[...ready,...basicRecs()];
-  box.innerHTML=(e&&e.code==='rate_limited'?'<p class="note err">잠시 후 다시 눌러 주세요. 우선 기본 레시피에서 골랐어요.</p>':'<p class="note">기본 레시피에서 고른 추천이에요.</p>')+(b.length?b.map(recCard).join(''):'<p class="note">맞는 기본 레시피가 없어요.</p>');
- }finally{busy=false;$('#recBtn').textContent='냉장고 재료로 요리 추천받기'}
+ if(busy)return;const box=$('#recipes');
+ if(!Object.keys(items).length){box.innerHTML='<p class="note">재료를 먼저 등록해 주세요.</p>';return}
+ busy=true;$('#recBtn').textContent='추천 찾는 중…';box.innerHTML='<p class="note">레시피를 살펴보는 중이에요…</p>';
+ try{await loadRecipes();recList=scoreAll($('#rType').value,$('#rTime').value);recPage=0;showRecs()}
+ finally{busy=false;$('#recBtn').textContent='냉장고 재료로 요리 추천받기'}
 });
 render();
 }
