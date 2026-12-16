@@ -95,13 +95,22 @@ async function pushTest(){pm('보내는 중…');try{const r=await fetch('/api/p
  if(r.ok)pm(j.ok?'보냈어요. 잠시 뒤 알림이 와요. (앱을 닫으면 더 잘 보여요)':'보내지 못했어요. 알림을 껐다가 다시 켜 주세요.',!j.ok);else pm(r.status===501?'서버 설정이 아직 안 끝났어요. (Vercel에 키 넣기)':'보내지 못했어요: '+(j.error||r.status),1)}catch(e){pm('인터넷 연결을 확인해 주세요',1)}}
 $('#pushBody').addEventListener('click',async e=>{
  const id=e.target.id;
- if(id==='pushOn'){pm('켜는 중…');try{
-   const perm=await Notification.requestPermission();if(perm!=='granted'){pm('알림을 허용해야 받을 수 있어요.',1);return}
-   const r=await fetch('/api/vapid');const j=await r.json();if(!r.ok)throw new Error(r.status===501?'서버 설정이 아직 안 끝났어요':j.error);
-   const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(j.key)});
+ if(id==='pushOn'){let st='';const P=t=>{st=t.slice(0,1);pm(t)};const T=(p,ms,why)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error(why)),ms))]);try{
+   P('① 알림 권한 확인 중… 허용 창이 뜨면 "허용"을 눌러 주세요. 창이 안 보이면 주소창 옆 🔔(또는 종 모양) 아이콘을 눌러 보세요.');
+   let perm=Notification.permission;if(perm!=='granted')perm=await T(Notification.requestPermission(),60000,'① 권한 창에서 응답이 없었어요. 주소창 옆 종 아이콘을 눌러 허용한 뒤 다시 눌러 주세요.');
+   if(perm!=='granted'){pm(perm==='denied'?'알림이 차단돼 있어요. 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 "허용"으로 바꾼 뒤 다시 눌러 주세요.':'알림을 허용해야 받을 수 있어요. 다시 눌러서 "허용"을 선택해 주세요.',1);return}
+   P('② 서버에서 알림 키 받는 중…');
+   const r=await T(fetch('/api/vapid'),15000,'② 서버 응답이 없어요. 인터넷 연결을 확인해 주세요.');const j=await r.json();if(!r.ok)throw new Error(r.status===501?'서버 설정이 아직 안 끝났어요':j.error);
+   P('③ 앱 준비 중…');
+   let reg=await navigator.serviceWorker.getRegistration();if(!reg)reg=await navigator.serviceWorker.register('/sw.js');
+   reg=await T(navigator.serviceWorker.ready,15000,'③ 앱 준비가 끝나지 않았어요. 페이지를 새로고침한 뒤 다시 눌러 주세요.');
+   P('④ 휴대폰에 알림 등록 중…');
+   let sub=await reg.pushManager.getSubscription();
+   if(!sub)sub=await T(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(j.key)}),30000,'④ 휴대폰이 알림 등록에 응답하지 않았어요. 크롬 앱에서 열었는지 확인해 주세요. (카톡·인스타 안 브라우저는 안 돼요)');
+   P('⑤ 저장 중…');
    const{error}=await sb.from('push_subs').upsert({endpoint:sub.endpoint,household_id:hh.id,user_id:session.user.id,sub:sub.toJSON()});if(error)throw error;
    await pushState();await openPush();await pushTest();
-  }catch(x){pm('켜지 못했어요: '+(x.message||x),1)}}
+  }catch(x){pm('켜지 못했어요'+(st?` (${st}단계)`:'')+': '+(x.message||x),1)}}
  else if(id==='pushCode')copyTxt(hh.invite_code,e.target);
  else if(id==='pushTest')pushTest();
  else if(id==='pushOff'){const s=await curSub();if(s){await sb.from('push_subs').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}await pushState();openPush();pm('이 휴대폰 알림을 껐어요.')}
