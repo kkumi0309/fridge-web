@@ -1,5 +1,5 @@
 // 앱 화면만 캐시해서 빨리 열리게 합니다. 데이터(Supabase)와 /api는 항상 인터넷에서 가져옵니다.
-const CACHE = 'fridge-v3';
+const CACHE = 'fridge-v4';
 const SHELL = ['/', '/index.html', '/app.js', '/config.js', '/manifest.webmanifest', '/recipes.json',
   '/icons/icon-192.png'];
 
@@ -17,4 +17,20 @@ self.addEventListener('fetch', e => {
     fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
       .catch(() => caches.match(e.request).then(r => r || caches.match('/index.html')))
   );
+});
+
+// 푸시 알림 받기
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || '🧊 우리집 냉장고', {
+    body: d.body || '냉장고를 확인해 보세요', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png',
+    tag: 'fridge-daily', data: { url: d.url || '/' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if ('focus' in w) return w.focus();
+    return clients.openWindow(e.notification.data?.url || '/');
+  }));
 });

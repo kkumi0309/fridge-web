@@ -74,6 +74,40 @@ $('#inviteBtn').addEventListener('click',()=>{if(hh)showInvite();else show('hhVi
 $('#invCopy').addEventListener('click',()=>copyTxt(hh.invite_code,$('#invCopy')));
 $('#logoutBtn').hidden=true;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+// ---- 푸시 알림 (아이폰은 홈 화면에 추가한 앱에서만 가능) ----
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function curSub(){if(!pushOK())return null;const r=await navigator.serviceWorker.ready;return r.pushManager.getSubscription()}
+async function pushState(){const s=await curSub().catch(()=>null);$('#pushBtn').textContent=s&&Notification.permission==='granted'?'🔔 알림 켜짐':'🔔 알림';return s}
+const pm=(t,bad)=>{const m=$('#pushMsg');m.textContent=t;m.className=bad?'err':''};
+async function openPush(){
+ pm('');const B=$('#pushBody');
+ if(isIOS&&!standalone){B.innerHTML=`<p style="margin:0"><b>아이폰은 먼저 홈 화면에 추가해야 알림을 받을 수 있어요.</b></p><ol class="howto"><li><b>Safari</b>로 이 사이트를 열어요 (카톡 안 브라우저 말고요)</li><li>아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표)을 눌러요</li><li><b>홈 화면에 추가</b> → <b>추가</b></li><li>홈 화면에 생긴 <b>냉장고</b> 아이콘으로 열고, 다시 <b>🔔 알림</b>을 눌러요</li></ol><p class="note" style="margin:0">홈 화면 앱은 Safari와 따로 저장돼서, 처음 열면 냉장고 연결 화면이 나와요. 그때 <b>초대 코드로 참여</b>에 아래 코드를 넣으면 지금 냉장고 그대로 이어져요.</p><div style="display:flex;gap:8px;align-items:center;justify-content:center"><b style="font-size:26px;letter-spacing:.08em">${esc(hh?.invite_code||'')}</b><button type="button" id="pushCode">코드 복사</button></div>`;$('#pushDlg').showModal();return}
+ if(!pushOK()){B.innerHTML='<p style="margin:0">이 브라우저에서는 알림을 받을 수 없어요. 아이폰은 iOS 16.4 이상에서 돼요.</p>';$('#pushDlg').showModal();return}
+ const s=await pushState();
+ if(Notification.permission==='denied'){B.innerHTML='<p style="margin:0">알림이 꺼져 있어요. 아이폰 <b>설정 → 알림 → 냉장고</b>에서 알림 허용을 켜 주세요.</p>';$('#pushDlg').showModal();return}
+ B.innerHTML=s?`<p style="margin:0">✅ 이 휴대폰은 알림이 켜져 있어요.</p><button type="button" class="pri" id="pushTest">지금 테스트 알림 받기</button><button type="button" id="pushOff">이 휴대폰 알림 끄기</button>`:`<button type="button" class="pri" id="pushOn">알림 켜기</button>`;
+ $('#pushDlg').showModal();
+}
+async function pushTest(){pm('보내는 중…');try{const r=await fetch('/api/push-test',{method:'POST',headers:{Authorization:'Bearer '+session.access_token}});const j=await r.json().catch(()=>({}));
+ if(r.ok)pm(j.ok?'보냈어요. 잠시 뒤 알림이 와요. (앱을 닫으면 더 잘 보여요)':'보내지 못했어요. 알림을 껐다가 다시 켜 주세요.',!j.ok);else pm(r.status===501?'서버 설정이 아직 안 끝났어요. (Vercel에 키 넣기)':'보내지 못했어요: '+(j.error||r.status),1)}catch(e){pm('인터넷 연결을 확인해 주세요',1)}}
+$('#pushBody').addEventListener('click',async e=>{
+ const id=e.target.id;
+ if(id==='pushOn'){pm('켜는 중…');try{
+   const perm=await Notification.requestPermission();if(perm!=='granted'){pm('알림을 허용해야 받을 수 있어요.',1);return}
+   const r=await fetch('/api/vapid');const j=await r.json();if(!r.ok)throw new Error(r.status===501?'서버 설정이 아직 안 끝났어요':j.error);
+   const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(j.key)});
+   const{error}=await sb.from('push_subs').upsert({endpoint:sub.endpoint,household_id:hh.id,user_id:session.user.id,sub:sub.toJSON()});if(error)throw error;
+   await pushState();await openPush();await pushTest();
+  }catch(x){pm('켜지 못했어요: '+(x.message||x),1)}}
+ else if(id==='pushCode')copyTxt(hh.invite_code,e.target);
+ else if(id==='pushTest')pushTest();
+ else if(id==='pushOff'){const s=await curSub();if(s){await sb.from('push_subs').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}await pushState();openPush();pm('이 휴대폰 알림을 껐어요.')}
+});
+$('#pushBtn').addEventListener('click',openPush);
+setTimeout(()=>pushState().catch(()=>{}),1500);
 
 // ---- render ----
 const PLACES=['전체','냉장','냉동','실온','임박'];

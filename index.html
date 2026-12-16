@@ -56,7 +56,7 @@ header p{margin:6px 0 0;opacity:.85}
 }
 </style>
 <header><div class="wrap">
- <div style="flex:1 1 auto"><div class="hd-top"><h1>우리집 냉장고</h1><div class="hd-acts" id="hdActs" hidden><button type="button" id="inviteBtn">가족 초대</button><button type="button" id="logoutBtn">로그아웃</button></div></div><p>있는 재료, 남은 양, 유통기한을 한 곳에서</p><div id="sync">불러오는 중…</div></div>
+ <div style="flex:1 1 auto"><div class="hd-top"><h1>우리집 냉장고</h1><div class="hd-acts" id="hdActs" hidden><button type="button" id="pushBtn">🔔 알림</button><button type="button" id="inviteBtn">가족 초대</button><button type="button" id="logoutBtn">로그아웃</button></div></div><p>있는 재료, 남은 양, 유통기한을 한 곳에서</p><div id="sync">불러오는 중…</div></div>
  <div class="stats" id="stats" hidden><button type="button" data-f="전체"><b id="sTotal">0</b>전체 품목</button><button type="button" data-f="임박" id="sSoonB"><b id="sSoon">0</b>3일 안에 만료</button><button type="button" data-f="임박" id="sOverB"><b id="sOver">0</b>기한 지남</button></div>
 </div></header>
 
@@ -213,6 +213,8 @@ dialog h2{font-size:26px}
 label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
 .acts .del{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.howto{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px}.howto b{color:var(--main)}
+#pushBody{display:grid;gap:10px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;display:none;align-items:center;gap:10px;z-index:9}
 #toast button{min-height:36px;background:transparent;color:var(--bg);text-decoration:underline}
 </style>
@@ -250,6 +252,12 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
  <p style="margin:8px 0 0;color:var(--mute);font-size:13px">초대 코드 (직접 입력할 때)</p>
  <div id="invCode" style="font-size:32px;font-weight:800;letter-spacing:.08em"></div>
  <div class="acts" style="justify-content:center"><button type="button" id="invCopy">코드 복사</button><button>닫기</button></div>
+</form></dialog>
+<dialog id="pushDlg"><form method="dialog">
+ <div class="dhead"><h2>🔔 알림</h2><button class="x" aria-label="닫기">✕</button></div>
+ <p style="margin:0;color:var(--mute)">매일 <b style="color:var(--ink)">오후 5시쯤</b>, 유통기한이 다 됐거나 넣은 지 오래된 재료가 있으면 휴대폰으로 알려 드려요. 확인할 게 없는 날은 알림이 오지 않아요.</p>
+ <div id="pushBody"></div>
+ <div id="pushMsg" role="status" style="min-height:20px;font-size:14px"></div>
 </form></dialog>
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 
