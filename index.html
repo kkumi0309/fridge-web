@@ -101,20 +101,25 @@ main{padding:20px 0 60px}
 #kinds button{font-weight:700}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #list{display:grid;gap:8px}
-.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 12px 10px 14px;border:1px solid var(--line);border-left:6px solid var(--main);border-radius:12px;background:var(--bg);cursor:pointer}
+.it{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:7px 8px 9px 12px;border:1px solid var(--line);border-left:4px solid var(--main);border-radius:10px;background:var(--bg);cursor:pointer;overflow:hidden}
 .it:hover{border-color:var(--main)}
 .it.soon{border-left-color:var(--warn)}.it.over{border-left-color:var(--bad)}.it.none{border-left-color:var(--line)}
-.it .nm{font-weight:700;font-size:17px;line-height:1.3}
-.kd{display:inline-block;font-size:12px;font-weight:500;padding:0 8px;border-radius:99px;background:var(--soft);margin-left:6px;vertical-align:2px}
-.it .meta{font-size:13px;color:var(--mute);line-height:1.3;margin-top:2px}
-.dd{font-weight:800;font-size:17px;line-height:1;text-align:end;white-space:nowrap;padding-top:3px}
-.soon .dd{color:var(--warn)}.over .dd{color:var(--bad)}.none .dd{color:var(--mute);font-size:13px;font-weight:500}
-.qty{grid-column:1/-1;display:flex;align-items:center;gap:6px}
-.qty button{min-height:36px;min-width:40px;padding:0;font-size:20px;line-height:1}
-.qty .q{font-weight:700;min-width:58px;text-align:center;font-size:15px}
-.meter{flex:1 1 60px;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.it .info{min-width:0}
+.it .nm{font-weight:700;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kd{display:inline-block;font-size:11px;font-weight:500;padding:0 6px;border-radius:99px;background:var(--soft);margin-left:5px;vertical-align:2px}
+.it .meta{font-size:12px;color:var(--mute);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd{font-weight:800;font-size:14px;line-height:1;white-space:nowrap;min-height:34px;min-width:58px;padding:0 8px;border-radius:8px;background:var(--soft);color:var(--ink)}
+.soon .dd{color:var(--warn)}.over .dd{color:var(--bad)}.none .dd{color:var(--mute);font-size:12px;font-weight:500}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{min-height:32px;min-width:32px;padding:0;font-size:18px;line-height:1;border-radius:8px}
+.qty .q{font-weight:700;min-width:44px;text-align:center;font-size:14px;white-space:nowrap}
+.meter{position:absolute;left:12px;right:8px;bottom:3px;height:3px;border-radius:3px;background:var(--line);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--main)}
 .meter.low i{background:var(--warn)}
+#list{gap:6px!important}
+.expx{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.expx .days{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)}.expx .days input{width:72px;text-align:center}
+@media(max-width:380px){.qty .q{min-width:36px;font-size:13px}.dd{min-width:50px}}
 .empty{color:var(--mute);padding:20px 4px;text-align:center}
 .alerts{border:1px solid var(--warn);background:light-dark(#fff4ec,#2a1a10);border-radius:12px;padding:10px 12px;margin-bottom:12px}
 .alerts.bad{border-color:var(--bad);background:light-dark(#fff0f2,#2a1015)}
@@ -215,7 +220,8 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 .acts .del{background:transparent;color:var(--bad);border:1px solid var(--bad)}
 .howto{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px}.howto b{color:var(--main)}
 #pushBody{display:grid;gap:10px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;display:none;align-items:center;gap:10px;z-index:9}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:4px 6px 4px 14px;min-height:40px;font-size:14px;border-radius:10px;display:none;align-items:center;gap:8px;z-index:9;animation:tin .15s ease-out}
+@keyframes tin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 #toast button{min-height:36px;background:transparent;color:var(--bg);text-decoration:underline}
 </style>
 <dialog id="dlg"><form id="frm" method="dialog">
@@ -234,7 +240,8 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
  <input type="hidden" id="fPlace" value="냉장">
  <div><span class="lab">유통기한 <small id="fExpTxt"></small></span>
   <div class="quick" id="fExpQ" style="justify-content:flex-start"><button type="button" data-e="3">3일</button><button type="button" data-e="7">1주</button><button type="button" data-e="14">2주</button><button type="button" data-e="30">1달</button><button type="button" data-e="">없음</button></div>
-  <input id="fExp" type="date" style="margin-top:6px" aria-label="유통기한 날짜 직접 고르기">
+  <div class="expx"><label class="days">직접<input id="fDays" type="number" min="0" inputmode="numeric" placeholder="10">일 후</label><button type="button" id="fPick">📅 날짜 고르기</button></div>
+  <input id="fExp" type="date" style="margin-top:6px" aria-label="유통기한 날짜">
  </div>
  <details id="fMore"><summary>더 적기 (넣은 날, 처음 양, 메모)</summary>
   <div class="row" style="margin-top:8px">
@@ -259,6 +266,7 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
  <div id="pushBody"></div>
  <div id="pushMsg" role="status" style="min-height:20px;font-size:14px"></div>
 </form></dialog>
+<input type="date" id="quickExp" tabindex="-1" aria-hidden="true" style="position:fixed;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none">
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>

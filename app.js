@@ -156,17 +156,17 @@ function render(){
  l.sort((a,b)=>sortKey(a)-sortKey(b)||a.name.localeCompare(b.name,'ko'));
  if(!l.length){$('#list').innerHTML=all.length?`<div class="empty"><p>조건에 맞는 게 없어요.</p><button type="button" data-reset>필터 지우기</button></div>`:`<div class="empty"><p><b>냉장고가 비어 있어요.</b><br>자주 넣는 재료를 눌러 바로 넣거나, 아래 <b>+ 추가</b>로 직접 적어 보세요.</p><div class="quick">${quickHTML()}</div></div>`;return}
  $('#list').innerHTML=l.map(i=>{
-  const d=dleft(i.exp),e=d===null?est(i):null,ec=e?(e.left<0?'over':e.left<=1?'soon':'none'):cls(d),et=e?(e.left<0?`${e.age}일째 ⚠`:`넣은 지 ${e.age}일`):ddText(d),full=+i.full||+i.qty||0,pct=full?Math.max(0,Math.min(100,(+i.qty||0)/full*100)):0;
-  const meta=[i.place||'냉장',i.buy?md(i.buy)+' 넣음':'',i.exp?'기한 '+md(i.exp):'',i.memo].filter(Boolean).map(esc).join(' · ');
+  const d=dleft(i.exp),e=d===null?est(i):null,ec=e?(e.left<0?'over':e.left<=1?'soon':'none'):cls(d),et=e?(e.left<0?`${e.age}일째⚠`:`${e.age}일째`):(d===null?'기한 +':ddText(d)),full=+i.full||+i.qty||0,pct=full?Math.max(0,Math.min(100,(+i.qty||0)/full*100)):0;
+  const meta=[i.place||'냉장',i.buy?md(i.buy)+' 넣음':'',i.exp?'~'+md(i.exp):'',i.memo].filter(Boolean).map(esc).join(' · ');
   return `<div class="it ${ec}" data-id="${esc(i.id)}" data-act="edit" role="button" tabindex="0" aria-label="${esc(i.name)} 수정">
-   <div><div class="nm">${esc(i.name)}${kindOf(i)!=='재료'?`<span class="kd">${kindOf(i)==='레토르트·간편식'?'간편식':esc(kindOf(i))}</span>`:''}</div><div class="meta">${meta}</div></div><div class="dd" ${e?`title="보통 ${e.d}일 안에 먹어요"`:''}>${et}</div>
-   <div class="qty"><button type="button" data-act="minus" aria-label="${esc(i.name)} 줄이기">−</button><span class="q">${esc(fmtQ(i.qty))}${esc(i.unit||'')}</span><button type="button" data-act="plus" aria-label="${esc(i.name)} 늘리기">+</button><span class="meter${pct<=25?' low':''}" title="남은 비율 ${Math.round(pct)}%"><i style="width:${pct}%"></i></span></div></div>`}).join('')+(all.length<6&&!q&&quickHTML()?`<div class="empty" style="padding-top:12px"><p style="font-size:14px">자주 넣는 재료 — 누르면 바로 들어가요</p><div class="quick">${quickHTML()}</div></div>`:'');
+<div class="info"><div class="nm">${esc(i.name)}${kindOf(i)!=='재료'?`<span class="kd">${kindOf(i)==='레토르트·간편식'?'간편식':esc(kindOf(i))}</span>`:''}</div><div class="meta">${meta}</div></div><div class="qty"><button type="button" data-act="minus" aria-label="${esc(i.name)} 줄이기">−</button><span class="q">${esc(fmtQ(i.qty))}${esc(i.unit||'')}</span><button type="button" data-act="plus" aria-label="${esc(i.name)} 늘리기">+</button></div><button type="button" class="dd" data-act="exp" title="${e?`보통 ${e.d}일 안에 먹어요 · `:''}눌러서 유통기한 바꾸기" aria-label="${esc(i.name)} 유통기한 바꾸기">${et}</button><span class="meter${pct<=25?' low':''}" title="남은 비율 ${Math.round(pct)}%"><i style="width:${pct}%"></i></span></div>`}).join('')+(all.length<6&&!q&&quickHTML()?`<div class="empty" style="padding-top:12px"><p style="font-size:14px">자주 넣는 재료 — 누르면 바로 들어가요</p><div class="quick">${quickHTML()}</div></div>`:'');
 }
 
 // ---- events ----
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){place=b.dataset.p;render()}});
 $('#kinds').addEventListener('click',e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;render()}});
 $('#q').addEventListener('input',render);
+$('#quickExp').addEventListener('change',e=>{const it=items[e.target.dataset.id];if(!it)return;const v=e.target.value;put({...it,exp:v,updated:Date.now()});toast(v?`${it.name} 유통기한 ${md(v)}로 바꿨어요`:`${it.name} 유통기한을 지웠어요`)});
 $('#list').addEventListener('click',e=>{
  const qb=e.target.closest('[data-quick]');if(qb){quickAdd(qb.dataset.quick);return}
  if(e.target.closest('[data-reset]')){kind='전체';place='전체';$('#q').value='';render();return}
@@ -174,6 +174,7 @@ $('#list').addEventListener('click',e=>{
  const it=items[b.closest('.it').dataset.id];if(!it)return;
  const a=b.dataset.act;
  if(a==='edit')openDlg(it);
+ else if(a==='exp'){const x=$('#quickExp');x.value=it.exp||addDays(7);x.dataset.id=it.id;try{x.showPicker()}catch(er){openDlg(it);setTimeout(()=>$('#fExp').focus(),100)}}
  else{const step=['g','ml'].includes(it.unit)?50:1;const n=Math.max(0,(+it.qty||0)+(a==='plus'?step:-step));
   if(n===0&&a==='minus'){toast(`${it.name} 다 썼어요 · 목록에서 뺐습니다`,{...it});del(it.id)}else put({...it,qty:n})}
 });
@@ -192,8 +193,10 @@ const dlg=$('#dlg');let touched={};
 function setSeg(seg,inp,v){$(inp).value=v;for(const b of $(seg).children)b.setAttribute('aria-checked',b.dataset.v===v)}
 for(const[seg,inp]of[['#fKindSeg','#fKind'],['#fPlaceSeg','#fPlace']]){for(const b of $(seg).children)b.setAttribute('role','radio');$(seg).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setSeg(seg,inp,b.dataset.v);touched[inp]=1})}
 function expUI(){const v=$('#fExp').value,d=dleft(v);$('#fExpTxt').textContent=v?`${md(v)} (${ddText(d)})`:'없음';for(const b of $('#fExpQ').children)b.setAttribute('aria-pressed',b.dataset.e===''?!v:(v&&addDays(+b.dataset.e)===v)?'true':'false')}
-$('#fExpQ').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#fExp').value=b.dataset.e===''?'':addDays(+b.dataset.e);touched.exp=1;expUI()});
-$('#fExp').addEventListener('input',()=>{touched.exp=1;expUI()});
+$('#fExpQ').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#fDays').value='';$('#fExp').value=b.dataset.e===''?'':addDays(+b.dataset.e);touched.exp=1;expUI()});
+$('#fExp').addEventListener('input',()=>{touched.exp=1;$('#fDays').value='';expUI()});
+$('#fDays').addEventListener('input',()=>{const n=parseInt($('#fDays').value,10);if(n>=0){$('#fExp').value=addDays(n);touched.exp=1;expUI()}});
+$('#fPick').addEventListener('click',()=>{try{$('#fExp').showPicker()}catch(er){$('#fExp').focus()}});
 $('#fUnit').addEventListener('input',()=>touched.unit=1);
 $('.step').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const u=$('#fUnit').value.trim(),st=['g','ml'].includes(u)?50:1;$('#fQty').value=Math.max(0,(+$('#fQty').value||(b.dataset.q>0?0:1))+st*b.dataset.q)});
 function applyGuess(){
@@ -233,7 +236,7 @@ function setTab(t){document.body.dataset.tab=t;for(const x of $('#tabbar').child
  if(t==='rec'&&!$('#recipes').children.length&&Object.keys(items).length)$('#recBtn').click();scrollTo(0,0)}
 $('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
 document.body.dataset.tab='fridge';
-function toast(msg,restore){undo=restore;$('#tUndo').hidden=!restore;$('#tMsg').textContent=msg;$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',6000)}
+function toast(msg,restore){undo=restore;$('#tUndo').hidden=!restore;$('#tMsg').textContent=msg;$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',restore?3500:1800)}
 $('#tUndo').addEventListener('click',()=>{if(undo)put(undo);undo=null;$('#toast').style.display='none'});
 
 // ---- recipes: 기본 레시피 DB + 식약처 레시피 DB (API 비용 없음) ----
