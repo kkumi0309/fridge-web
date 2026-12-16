@@ -85,9 +85,9 @@ const pm=(t,bad)=>{const m=$('#pushMsg');m.textContent=t;m.className=bad?'err':'
 async function openPush(){
  pm('');const B=$('#pushBody');
  if(isIOS&&!standalone){B.innerHTML=`<p style="margin:0"><b>아이폰은 먼저 홈 화면에 추가해야 알림을 받을 수 있어요.</b></p><ol class="howto"><li><b>Safari</b>로 이 사이트를 열어요 (카톡 안 브라우저 말고요)</li><li>아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표)을 눌러요</li><li><b>홈 화면에 추가</b> → <b>추가</b></li><li>홈 화면에 생긴 <b>냉장고</b> 아이콘으로 열고, 다시 <b>🔔 알림</b>을 눌러요</li></ol><p class="note" style="margin:0">홈 화면 앱은 Safari와 따로 저장돼서, 처음 열면 냉장고 연결 화면이 나와요. 그때 <b>초대 코드로 참여</b>에 아래 코드를 넣으면 지금 냉장고 그대로 이어져요.</p><div style="display:flex;gap:8px;align-items:center;justify-content:center"><b style="font-size:26px;letter-spacing:.08em">${esc(hh?.invite_code||'')}</b><button type="button" id="pushCode">코드 복사</button></div>`;$('#pushDlg').showModal();return}
- if(!pushOK()){B.innerHTML='<p style="margin:0">이 브라우저에서는 알림을 받을 수 없어요. 아이폰은 iOS 16.4 이상에서 돼요.</p>';$('#pushDlg').showModal();return}
+ if(!pushOK()){B.innerHTML='<p style="margin:0">이 브라우저에서는 알림을 받을 수 없어요. 안드로이드는 <b>크롬</b>으로 열어 주세요. (카톡 안 브라우저는 안 돼요)</p>';$('#pushDlg').showModal();return}
  const s=await pushState();
- if(Notification.permission==='denied'){B.innerHTML='<p style="margin:0">알림이 꺼져 있어요. 아이폰 <b>설정 → 알림 → 냉장고</b>에서 알림 허용을 켜 주세요.</p>';$('#pushDlg').showModal();return}
+ if(Notification.permission==='denied'){B.innerHTML=`<p style="margin:0">알림이 차단돼 있어요. ${isIOS?'아이폰 <b>설정 → 알림 → 냉장고</b>에서 알림 허용을 켜 주세요.':'크롬 주소창 왼쪽 <b>아이콘(⚙ 또는 자물쇠) → 권한 → 알림</b>을 <b>허용</b>으로 바꾼 뒤 다시 눌러 주세요.'}</p>`;$('#pushDlg').showModal();return}
  B.innerHTML=s?`<p style="margin:0">✅ 이 휴대폰은 알림이 켜져 있어요.</p><button type="button" class="pri" id="pushTest">지금 테스트 알림 받기</button><button type="button" id="pushOff">이 휴대폰 알림 끄기</button>`:`<button type="button" class="pri" id="pushOn">알림 켜기</button>`;
  $('#pushDlg').showModal();
 }
