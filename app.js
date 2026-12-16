@@ -139,7 +139,7 @@ function renderAlerts(all){
  if(!a.length||hid===sig){box.hidden=true;box.innerHTML='';return}
  const nOver=a.filter(x=>x.a.lv==='over').length;
  box.hidden=false;box.className='alerts'+(nOver?' bad':'');box.dataset.sig=sig;
- box.innerHTML=`<div class="ah"><b>⚠️ 확인해 볼 것 ${a.length}개</b><button type="button" data-al="hide" aria-label="오늘은 숨기기">오늘은 그만</button></div><ul>${a.slice(0,5).map(x=>`<li data-al="edit" data-id="${esc(x.i.id)}" class="${x.a.lv}"><span>${esc(x.i.name)}</span><small>${esc(x.a.t)}</small></li>`).join('')}</ul>${a.length>5?`<button type="button" data-al="all" class="more">${a.length-5}개 더 보기</button>`:''}`;
+ box.innerHTML=`<div class="ah"><b>⚠️ 확인해 볼 것 ${a.length}개</b><button type="button" data-al="hide" aria-label="오늘은 숨기기">오늘은 그만</button></div><ul>${a.slice(0,matchMedia('(max-width:600px)').matches?3:5).map(x=>`<li data-al="edit" data-id="${esc(x.i.id)}" class="${x.a.lv}"><span>${esc(x.i.name)}</span><small>${esc(x.a.t)}</small></li>`).join('')}</ul>${a.length>(matchMedia('(max-width:600px)').matches?3:5)?`<button type="button" data-al="all" class="more">모두 보기 (${a.length}개)</button>`:''}`;
 }
 function fmtQ(n){return n==null||n===''?'':(+n%1?(+n).toFixed(1):+n)}
 const md=s=>{if(!s)return'';const[,m,d]=s.split('-');return `${+m}/${+d}`};

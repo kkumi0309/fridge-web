@@ -152,9 +152,11 @@ main{padding:20px 0 60px}
 <section class="panel" id="invPanel" aria-labelledby="h-inv">
  <h2 id="h-inv">냉장고 목록</h2>
  <div id="alerts" hidden></div>
- <div class="bar"><input id="q" type="search" placeholder="🔍 이름으로 찾기"><button class="pri" id="addBtn">+ 추가</button></div>
+ <div class="stick">
+ <div class="bar"><input id="q" type="search" placeholder="🔍 이름으로 찾기" enterkeyhint="search"><button class="pri" id="addBtn">+ 추가</button></div>
  <div class="tabs" id="kinds"></div>
  <div class="tabs" id="tabs"></div>
+ </div>
  <div id="list"></div>
 </section>
 
@@ -195,7 +197,7 @@ main{padding:20px 0 60px}
  <div id="recipes"></div>
 </section>
 </div></main>
-<button type="button" class="pri" id="fab" hidden>+ 추가</button>
+<button type="button" class="pri" id="fab" hidden aria-label="재료 추가">+</button>
 <nav id="tabbar" hidden aria-label="화면 전환"><button type="button" data-t="fridge" aria-current="page"><span aria-hidden="true">🧊</span>냉장고</button><button type="button" data-t="rec"><span aria-hidden="true">🍳</span>뭐 해먹지?</button></nav>
 
 <style>
@@ -228,7 +230,7 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
  <div class="dhead"><h2 id="dlgT">추가하기</h2><button type="button" class="x" id="fX" aria-label="닫기">✕</button></div>
  <div class="seg" id="fKindSeg" role="radiogroup" aria-label="종류"><button type="button" data-v="재료">🥬 재료</button><button type="button" data-v="완성 요리">🍲 완성 요리</button><button type="button" data-v="레토르트·간편식">📦 간편식</button></div>
  <input type="hidden" id="fKind" value="재료">
- <label>이름<input id="fName" required autocomplete="off" placeholder="예: 대파, 어제 끓인 카레, 비비고 왕교자"></label>
+ <label>이름<input id="fName" required autocomplete="off" enterkeyhint="next" placeholder="예: 대파, 어제 끓인 카레, 비비고 왕교자"></label>
  <div class="quick" id="fQuick" style="justify-content:flex-start"></div>
  <p class="hint" id="fHint" hidden></p>
  <div class="row">
@@ -269,6 +271,98 @@ label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 <input type="date" id="quickExp" tabindex="-1" aria-hidden="true" style="position:fixed;left:50%;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none">
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
 
+<style>
+/* ===== 휴대폰 전용 다듬기 ===== */
+*{-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+@media(max-width:860px){
+ body{overscroll-behavior-y:contain}
+ .wrap{padding-inline:12px}
+ /* 헤더: 제목 한 줄, 버튼 작게 */
+ header{padding:calc(10px + env(safe-area-inset-top)) 0 12px}
+ header .wrap{gap:10px}
+ header h1{font-size:22px;white-space:nowrap;letter-spacing:-.02em}
+ .hd-top{flex-wrap:nowrap!important}
+ .hd-acts{gap:6px;flex-wrap:nowrap}
+ .hd-acts button{min-height:36px;padding:0 10px;font-size:14px;white-space:nowrap}
+ #sync{font-size:12px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .stats{gap:6px}
+ .stats button{padding:6px 10px;border-radius:10px;font-size:12px}
+ .stats button b{font-size:20px}
+ /* 본문: 흰 상자 없애고 화면 끝까지 */
+ main{padding-top:10px}
+ .panel{background:transparent;border:0;padding:0;border-radius:0}
+ #h-inv{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .panel h2{font-size:22px;margin-bottom:8px}
+ /* 검색·필터를 위에 붙여 두기 */
+ #invPanel .bar,#kinds,#tabs{position:relative}
+ .stick{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0 2px;margin:0 -12px;padding-inline:12px;box-shadow:0 6px 8px -8px #0003}
+ .stick .bar{margin-bottom:6px}
+ .tabs{margin-bottom:6px}
+ .tabs button{min-height:34px;padding:0 12px;font-size:14px}
+ /* 확인할 것 상자 */
+ .alerts{padding:8px 10px;margin-bottom:8px}
+ .alerts .ah b{font-size:15px}
+ .alerts li{padding:5px 0;gap:8px}
+ .alerts li span{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .alerts li small{font-size:12px;flex:0 0 auto}
+ /* 떠 있는 추가 버튼: 동그랗게 */
+ #fab{min-height:0;width:58px;height:58px;padding:0;border-radius:50%;font-size:30px;font-weight:400;line-height:1;bottom:calc(76px + env(safe-area-inset-bottom))}
+ main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+ /* 아래 탭 */
+ #tabbar{padding:4px 8px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 12px #0000000d}
+ #tabbar button{min-height:52px;border-radius:12px}
+ #tabbar button[aria-current=page]{background:var(--soft)}
+ /* 창(추가하기 등): 화면 아래에서 올라오고, 저장 버튼은 항상 보이게 */
+ dialog{max-height:92dvh;overflow:hidden}
+ dialog form{max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 0;gap:10px}
+ dialog .acts{position:sticky;bottom:0;background:var(--card);margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:2}
+ dialog form>.acts:last-child{margin-bottom:0}
+ dialog h2{font-size:22px}
+ .dhead{position:sticky;top:-14px;background:var(--card);z-index:2;margin:-14px -16px 0;padding:12px 16px 6px}
+ #fQuick button{min-height:34px;padding:0 10px}
+ .acts button{flex:1 1 auto}
+ #fDel{flex:0 0 auto}
+ /* 레시피 */
+ #recPanel .note{font-size:13px}
+ .rc{padding:12px}
+ .rc h3{font-size:20px}
+}
+@media(max-width:860px){
+ /* 글씨 한 단계 작게 */
+ body{font-size:14px;line-height:1.5}
+ button,input,select,textarea{font-size:15px}
+ button{min-height:40px}
+ input,select,textarea{min-height:40px;padding:6px 10px}
+ header h1{font-size:20px}
+ .hd-acts button{font-size:13px;min-height:32px;padding:0 9px}
+ .stats button{font-size:11px}.stats button b{font-size:18px}
+ .panel h2,dialog h2{font-size:19px}
+ .tabs button{font-size:13px;min-height:32px;padding:0 10px}
+ .it .nm{font-size:15px}
+ .it .meta{font-size:11.5px}
+ .qty .q{font-size:13px}
+ .qty button{min-height:30px;min-width:30px;font-size:16px}
+ .dd{font-size:13px;min-height:30px;min-width:52px}
+ .alerts .ah b{font-size:14px}.alerts li span{font-size:14px}.alerts li small{font-size:11.5px}
+ .lab,.lab small,label{font-size:12.5px}
+ .seg button{font-size:14px;min-height:36px}
+ #fQuick button,.quick button,#fExpQ button{font-size:13px;min-height:32px;padding:0 10px}
+ .hint{font-size:12px}
+ #tabbar button{font-size:12.5px;min-height:48px}#tabbar button span{font-size:18px}
+ .rc h3{font-size:17px}.rc .tm,.chip{font-size:12px}
+ #recPanel .note{font-size:12px}
+ #toast{font-size:13px}
+ .empty{font-size:13.5px}
+ .rc summary,.rc .ext,.rc a{font-size:13.5px}
+ .rc li,.ing li,.steps li{font-size:13.5px}
+ .alerts li{min-height:0}
+}
+@media(max-width:600px){
+ dialog{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:18px 18px 0 0}
+ dialog::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:8px auto 0}
+}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="/config.js"></script>
 <script src="/app.js"></script>
