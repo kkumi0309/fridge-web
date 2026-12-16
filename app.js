@@ -161,7 +161,7 @@ function scoreAll(type,time){
   if(!r._t)r._t=tokens(r.p);
   for(const f of F){const names=[...(ALIAS.find(g=>g[0]===f.c)||[]),f.name];if(r._t.some(t=>names.some(a=>t===a||(a.length>=2&&(t.endsWith(a)||t.startsWith(a))&&!/(장|가루|소스|즙|액젓|기름)$/.test(t.slice(a.length)))))){used.push(f.name);u+=urg(f)}}
   if(used.length<2&&!(used.length===1&&u>=1.5))continue;
-  out.push({name:r.n,src:'식약처 레시피',time:r.w||'',uses:used,missing:[],parts:r.p,steps:r.s,score:used.length*.9+u});
+  out.push({name:r.n,src:'식약처 레시피',time:r.w||'',uses:used,missing:[],parts:r.p,steps:r.s,score:Math.min(used.length,4)*.7+u*.7});
  }
  const seen=new Set();
  return out.sort((a,b)=>b.score-a.score).filter(r=>{const k=r.name.replace(/\s/g,'');if(seen.has(k))return false;seen.add(k);return true});
