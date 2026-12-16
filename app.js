@@ -143,7 +143,10 @@ async function loadRecipes(){
 function fridge(){ // 기한 지난 것 제외, 이름별 남은 날짜
  return Object.values(items).filter(i=>kindOf(i)==='재료'&&(dleft(i.exp)??0)>=0).map(i=>({name:i.name,c:canon(i.name),d:dleft(i.exp)}));
 }
-function hasIng(F,ing){const c=canon(ing);return F.find(f=>f.c===c||(f.name.length>=2&&!EXACT.has(f.name)&&ing.includes(f.name))||(ing.length>=2&&!EXACT.has(ing)&&f.name.includes(ing)))}
+// 이름이 겹쳐도 다른 재료(순두부≠두부, 고추장≠고추 등): 한쪽에만 들어 있으면 같은 재료로 보지 않음
+const SPEC=['순두부','연두부','고추장','고춧가루','빵가루','부침가루','튀김가루','카레가루','김치국물','참치액','멸치액젓','까나리','어묵탕','쌀국수','떡국떡','만두피'];
+const specOk=(a,b)=>{a=String(a).replace(/\s/g,'');b=String(b).replace(/\s/g,'');return SPEC.every(w=>a.includes(w)===b.includes(w))};
+function hasIng(F,ing){const c=canon(ing);return F.find(f=>specOk(f.name,ing)&&(f.c===c||(f.name.length>=2&&!EXACT.has(f.name)&&ing.includes(f.name))||(ing.length>=2&&!EXACT.has(ing)&&f.name.includes(ing))))}
 const urg=f=>f.d===null?0:f.d<=3?1.5:f.d<=7?.5:0;
 function okType(r,type,src){
  if(!type)return src==='fs'?r.c!=='후식':true;
@@ -167,7 +170,7 @@ function scoreAll(type,time){
   if(!okType(r,type,'fs')||!okTime(r,time,'fs'))continue;
   const used=[];let u=0;
   if(!r._t)r._t=tokens(r.p);
-  for(const f of F){const names=[...(ALIAS.find(g=>g[0]===f.c)||[]),f.name];if(r._t.some(t=>names.some(a=>t===a||(a.length>=2&&(t.endsWith(a)||t.startsWith(a))&&!/(장|가루|소스|즙|액젓|기름)$/.test(t.slice(a.length)))))){used.push(f.name);u+=urg(f)}}
+  for(const f of F){const names=[...(ALIAS.find(g=>g[0]===f.c)||[]),f.name];if(r._t.some(t=>specOk(t,f.name)&&names.some(a=>t===a||(a.length>=2&&(t.endsWith(a)||t.startsWith(a))&&!/(장|가루|소스|즙|액젓|기름)$/.test(t.slice(a.length)))))){used.push(f.name);u+=urg(f)}}
   if(used.length<2&&!(used.length===1&&u>=1.5))continue;
   out.push({name:r.n,src:'식약처 레시피',time:r.w||'',uses:used,missing:[],parts:r.p,steps:r.s,score:Math.min(used.length,4)*.7+u*.7});
  }
