@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6e6a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="냉장고">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/ayaan-fonts/Paperlogy@v1.001/fonts/webfonts/Paperlogy-dynamic-subset.css">
+<title>우리집 냉장고</title>
+<meta name="description" content="냉장고 재료 관리 앱. 재료, 완성 요리, 레토르트·간편식을 구분해 추가하고 남은 양, 구매일, 유통기한을 기록하며 수정하거나 지울 수 있다. 유통기한이 임박한 재료를 먼저 보여주고, 지금 있는 재료로 만들 수 있는 요리를 추천받는다. 냉장고 파먹기, 식재료 재고 관리, 레시피 추천기와 비슷하다.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8f9,#0e1518);--card:light-dark(#fff,#16211f);--ink:light-dark(#14201f,#e8f0ef);--mute:light-dark(#5d6d6b,#93a4a2);--line:light-dark(#d9e4e5,#263432);--main:light-dark(#0f6e6a,#3fb8ae);--mainInk:light-dark(#fff,#06201e);--warn:light-dark(#d9480f,#ff8a4c);--bad:light-dark(#c8102e,#ff5a6e);--soft:light-dark(#e3f1ef,#17302d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Paperlogy,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:inherit;font-weight:800;letter-spacing:-.01em;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--soft);color:var(--ink);font-weight:500}
+button.pri{background:var(--main);color:var(--mainInk)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--main);color:var(--mainInk);padding:calc(28px + env(safe-area-inset-top)) 0 22px}
+.hd-acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.hd-acts button{min-height:36px;background:#ffffff26;color:inherit;font-size:14px}
+[hidden]{display:none!important}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(34px,6vw,52px)}
+header p{margin:6px 0 0;opacity:.85}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stats div{font-size:13px;opacity:.9}
+.stats b{display:block;font-weight:800;font-size:34px;line-height:1}
+#sync{font-size:13px;opacity:.8;margin-top:6px}
+</style>
+<header><div class="wrap">
+ <div><h1>우리집 냉장고</h1><p>있는 재료, 남은 양, 유통기한을 한 곳에서</p><div id="sync">불러오는 중…</div><div class="hd-acts" id="hdActs" hidden><button type="button" id="inviteBtn">가족 초대 코드</button><button type="button" id="logoutBtn">로그아웃</button></div></div>
+ <div class="stats" id="stats" hidden><div><b id="sTotal">0</b>품목</div><div><b id="sSoon" style="color:inherit">0</b>3일 안에 만료</div><div><b id="sOver">0</b>기한 지남</div></div>
+</div></header>
+
+<style>
+.gate{max-width:440px;margin:28px auto;padding:0 16px}
+.gate .panel{display:grid;gap:12px}
+.gate h2{font-size:28px}
+.gate p{margin:0;color:var(--mute);font-size:14px}
+.gate .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.or{text-align:center;color:var(--mute);font-size:13px}
+#authMsg,#hhMsg{min-height:20px;font-size:14px}
+</style>
+<section class="gate" id="authView" hidden><form class="panel" id="authForm">
+ <h2>로그인</h2><p>처음이면 이메일과 비밀번호를 정하고 "회원가입"을 누르세요.</p>
+ <label>이메일<input id="aEmail" type="email" autocomplete="email" required></label>
+ <label>비밀번호 (6자 이상)<input id="aPw" type="password" autocomplete="current-password" minlength="6" required></label>
+ <div class="two"><button class="pri" id="loginBtn">로그인</button><button type="button" id="signupBtn">회원가입</button></div>
+ <div id="authMsg" role="status"></div>
+</form></section>
+<section class="gate" id="hhView" hidden><div class="panel">
+ <h2>냉장고 연결</h2><p>한 사람이 냉장고를 만들고, 다른 사람은 초대 코드로 참여하면 같은 목록을 함께 씁니다.</p>
+ <label>새 냉장고 이름<input id="hhName" placeholder="우리집 냉장고"></label>
+ <button class="pri" type="button" id="hhCreate">새 냉장고 만들기</button>
+ <div class="or">또는</div>
+ <label>초대 코드<input id="hhCode" placeholder="예: 3FA9C21B" autocapitalize="characters"></label>
+ <button type="button" id="hhJoin">초대 코드로 참여</button>
+ <div id="hhMsg" role="status"></div>
+</div></section>
+
+<style>
+main{padding:20px 0 60px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{font-size:30px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bar input{flex:1 1 180px;width:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{min-height:38px;padding:0 14px;background:transparent;border:1px solid var(--line)}
+#kinds button{font-weight:700}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#list{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;border:1px solid var(--line);border-left:6px solid var(--main);border-radius:12px;background:var(--bg)}
+.it.soon{border-left-color:var(--warn)}.it.over{border-left-color:var(--bad)}.it.none{border-left-color:var(--line)}
+.it .nm{font-weight:700;font-size:17px;cursor:pointer}
+.kd{display:inline-block;font-size:12px;font-weight:500;padding:0 8px;border-radius:99px;background:var(--soft);margin-left:6px;vertical-align:2px}
+.it .meta{grid-column:1/-1;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.dd{font-weight:800;font-size:19px;line-height:1;align-self:center;text-align:end}
+.soon .dd{color:var(--warn)}.over .dd{color:var(--bad)}.none .dd{color:var(--mute);font-size:15px}
+.qty{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.qty button{min-height:36px;min-width:44px;padding:0 10px}
+.qty .q{font-weight:700;min-width:70px}
+.meter{flex:1 1 100px;height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--main)}
+.empty{color:var(--mute);padding:24px 4px;text-align:center}
+</style>
+<main id="appView" hidden><div class="wrap grid">
+<section class="panel" aria-labelledby="h-inv">
+ <h2 id="h-inv">냉장고 목록</h2>
+ <div class="bar"><input id="q" type="search" placeholder="이름 검색"><button class="pri" id="addBtn">+ 추가</button></div>
+ <div class="tabs" id="kinds"></div>
+ <div class="tabs" id="tabs"></div>
+ <div id="list"></div>
+</section>
+
+<style>
+#recipes{display:grid;gap:12px;margin-top:12px}
+.rc{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.rc h3{font-size:24px}
+.rc .tm{font-size:13px;color:var(--mute);margin:4px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--soft)}
+.chip.miss{background:transparent;border:1px dashed var(--mute);color:var(--mute)}
+.chip.hot{background:var(--warn);color:#fff}
+.rc ol{margin:8px 0 0;padding-left:20px}
+.rc details summary{cursor:pointer;color:var(--main);font-weight:500;min-height:32px}
+.opts{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.err{color:var(--bad)}
+</style>
+<section class="panel" aria-labelledby="h-rec">
+ <h2 id="h-rec">오늘 뭐 해먹지?</h2>
+ <div class="opts">
+  <select id="rType"><option value="">아무거나</option><option>한식</option><option>양식</option><option>중식</option><option>일식</option><option>간단한 안주</option><option>아이 반찬</option></select>
+  <select id="rTime"><option value="">시간 상관없음</option><option value="15분">15분 이내</option><option value="30분">30분 이내</option><option value="1시간">1시간 이내</option></select>
+ </div>
+ <div class="bar" style="margin-top:8px"><button class="pri" id="recBtn" style="flex:1">냉장고 재료로 요리 추천받기</button></div>
+ <p class="note">유통기한이 가까운 재료와 먼저 먹어야 할 완성 요리·간편식을 우선으로 추천합니다.</p>
+ <div id="recipes"></div>
+</section>
+</div></main>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px;display:grid;gap:12px}
+dialog h2{font-size:30px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.acts .del{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:12px;display:none;align-items:center;gap:10px;z-index:9}
+#toast button{min-height:36px;background:transparent;color:var(--bg);text-decoration:underline}
+</style>
+<dialog id="dlg"><form id="frm" method="dialog">
+ <h2 id="dlgT">추가하기</h2>
+ <label>종류<select id="fKind"><option>재료</option><option>완성 요리</option><option>레토르트·간편식</option></select></label>
+ <label>이름<input id="fName" required placeholder="예: 대파, 어제 끓인 카레, 비비고 왕교자"></label>
+ <div class="row">
+  <label>남은 양<input id="fQty" type="number" min="0" step="any" inputmode="decimal" placeholder="1"></label>
+  <label>단위<input id="fUnit" list="units" placeholder="개, g, 팩"></label>
+ </div>
+ <datalist id="units"><option>개</option><option>g</option><option>kg</option><option>ml</option><option>L</option><option>팩</option><option>봉</option><option>병</option><option>단</option><option>모</option><option>줄</option></datalist>
+ <div class="row">
+  <label>처음 양 (남은 비율 표시용)<input id="fFull" type="number" min="0" step="any" inputmode="decimal" placeholder="비우면 남은 양과 같게"></label>
+  <label>보관<select id="fPlace"><option>냉장</option><option>냉동</option><option>실온</option></select></label>
+ </div>
+ <div class="row">
+  <label>구매일 (넣은 날)<input id="fBuy" type="date"></label>
+  <label>유통기한 (없으면 비움)<input id="fExp" type="date"></label>
+ </div>
+ <label>메모<input id="fMemo" placeholder="예: 반만 사용, 개봉함"></label>
+ <div class="acts"><button type="button" class="del" id="fDel">삭제</button><span style="display:flex;gap:8px;margin-left:auto"><button type="button" id="fCancel">취소</button><button class="pri" id="fSave">저장</button></span></div>
+</form></dialog>
+<dialog id="invDlg"><form method="dialog" style="text-align:center">
+ <h2>가족 초대 코드</h2><p style="margin:0;color:var(--mute)">아내분이 이 사이트에서 회원가입한 뒤 "초대 코드로 참여"에 입력하면 됩니다.</p>
+ <div id="invCode" style="font-size:40px;font-weight:800;letter-spacing:.08em"></div>
+ <div class="acts" style="justify-content:center"><button type="button" class="pri" id="invCopy">코드 복사</button><button>닫기</button></div>
+</form></dialog>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">되돌리기</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
