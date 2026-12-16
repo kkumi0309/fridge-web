@@ -11,7 +11,7 @@ const cfg=window.FRIDGE_CONFIG||{};
 if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('여기에')){document.body.innerHTML='<p style="padding:24px;font:16px sans-serif">config.js에 Supabase 주소와 키를 넣어 주세요. (README 참고)</p>';throw new Error('config')}
 const sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 let session=null,hh=null,chan=null;
-const show=v=>{for(const id of ['authView','hhView','appView'])$('#'+id).hidden=id!==v;$('#stats').hidden=v!=='appView';$('#hdActs').hidden=v==='authView'};
+const show=v=>{for(const id of ['authView','hhView','appView'])$('#'+id).hidden=id!==v;$('#stats').hidden=v!=='appView';$('#hdActs').hidden=v!=='appView'};
 function sync(t,bad){const s=$('#sync');s.textContent=t;s.style.color=bad?'#ffd0d0':''}
 const toRow=it=>({id:it.id,household_id:hh.id,kind:it.kind,name:it.name,qty:it.qty,total:it.full,unit:it.unit||null,place:it.place,buy:it.buy||null,exp:it.exp||null,memo:it.memo||null,updated_at:new Date().toISOString(),updated_by:session.user.id});
 const fromRow=r=>({id:r.id,kind:r.kind,name:r.name,qty:r.qty==null?null:+r.qty,full:r.total==null?null:+r.total,unit:r.unit||'',place:r.place,buy:r.buy||'',exp:r.exp||'',memo:r.memo||''});
@@ -33,12 +33,19 @@ function listen(){
 async function enter(){
  const{data,error}=await sb.from('members').select('household_id, households(id,name,invite_code)').eq('user_id',session.user.id).limit(1);
  if(error){sync('연결 실패: 새로고침해 주세요',1);return}
- if(!data.length||!data[0].households){show('hhView');sync(session.user.email+' 로그인됨');return}
+ if(!data.length||!data[0].households){show('hhView');sync('냉장고를 만들거나 초대 코드로 참여해 주세요');return}
  hh=data[0].households;show('appView');await loadItems();listen();
+}
+// 회원가입 없이: 처음 열면 이 기기에 익명 계정을 자동으로 만들고, 초대 코드로 냉장고에 연결
+let anonTried=false;
+async function autoLogin(){
+ if(anonTried)return;anonTried=true;sync('연결 중…');
+ const{error}=await sb.auth.signInAnonymously();
+ if(error){sync('연결 실패: 새로고침해 주세요',1);anonTried=false}
 }
 sb.auth.onAuthStateChange((ev,s)=>{
  const was=session?.user?.id;session=s;
- if(!s){hh=null;items={};if(chan){sb.removeChannel(chan);chan=null}show('authView');sync('로그인해 주세요');return}
+ if(!s){hh=null;items={};if(chan){sb.removeChannel(chan);chan=null}show('none');setTimeout(autoLogin,0);return}
  if(was!==s.user.id)setTimeout(enter,0);
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&hh)loadItems()});
@@ -57,7 +64,7 @@ $('#hhJoin').addEventListener('click',async()=>{msg('#hhMsg','참여 중…');co
 function showInvite(){if(!hh)return;$('#invCode').textContent=hh.invite_code;$('#invDlg').showModal()}
 $('#inviteBtn').addEventListener('click',()=>{if(hh)showInvite();else show('hhView')});
 $('#invCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(hh.invite_code);$('#invCopy').textContent='복사됨'}catch(e){}});
-$('#logoutBtn').addEventListener('click',()=>sb.auth.signOut());
+$('#logoutBtn').hidden=true;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 // ---- render ----
