@@ -156,11 +156,12 @@ function scoreAll(type,time){
  const F=fridge(),out=[];
  for(const r of RECIPES||[]){
   if(!okType(r,type,'db')||!okTime(r,time,'db'))continue;
-  const mains=r.i.filter(x=>!isStaple(x)),hitM=[],miss=[];let u=0;
+  const mains=r.i.map(x=>x[0]).filter(x=>!isStaple(x)),hitM=[],miss=[];let u=0;
   for(const x of mains){const f=hasIng(F,x);if(f){hitM.push(f.name);u+=urg(f)}else miss.push(x)}
   if(!hitM.length||hitM.length/mains.length<.5)continue;
-  const hitO=[];for(const x of r.o){if(isStaple(x))continue;const f=hasIng(F,x);if(f&&!hitM.includes(f.name)){hitO.push(f.name);u+=urg(f)/2}}
-  out.push({name:r.n,src:'기본 레시피',time:r.m+'분',uses:[...hitM,...hitO],missing:miss,steps:r.s,score:hitM.length/mains.length*3+hitO.length*.4+u});
+  const hitO=[];for(const [x] of r.o){if(isStaple(x))continue;const f=hasIng(F,x);if(f&&!hitM.includes(f.name)){hitO.push(f.name);u+=urg(f)/2}}
+  const ing=[...r.i.map(x=>({n:x[0],a:x[1],main:1,have:!!hasIng(F,x[0])})),...r.o.map(x=>({n:x[0],a:x[1],main:0,have:!!hasIng(F,x[0])}))];
+  out.push({name:r.n,src:'기본 레시피',time:r.m+'분',sv:r.sv,uses:[...hitM,...hitO],missing:miss,ing,sauce:r.y,steps:r.s,score:hitM.length/mains.length*3+hitO.length*.4+u});
  }
  for(const r of FS||[]){
   if(!okType(r,type,'fs')||!okTime(r,time,'fs'))continue;
@@ -176,9 +177,11 @@ function scoreAll(type,time){
 const mkLink=q=>'https://www.10000recipe.com/recipe/list.html?q='+encodeURIComponent(q);
 function recCard(r){
  const hot=new Set(Object.values(items).filter(i=>{const d=dleft(i.exp);return d!==null&&d<=3}).map(i=>i.name));
- return `<article class="rc"><h3>${esc(r.name)}</h3><div class="tm">${esc(r.src)}${r.time?' · '+esc(r.time):''}${r.why?' · '+esc(r.why):''}</div>
+ const ingHtml=r.ing?`<h4>재료 <small>${r.sv}인분 기준</small></h4><ul class="ing">${r.ing.map(x=>`<li class="${x.have?'have':''}${x.main?' main':''}"><span>${esc(x.n)}</span><b>${esc(x.a)}</b>${x.have?'<i>있음</i>':''}</li>`).join('')}</ul>${r.sauce&&r.sauce.length?`<h4>양념</h4><p class="sauce">${r.sauce.map(esc).join(' · ')}</p>`:''}`:(r.parts?`<h4>재료</h4><p class="sauce">${esc(r.parts)}</p>`:'');
+ const stepHtml=`<h4>만드는 법</h4><ol class="steps">${(r.steps||[]).map(s=>Array.isArray(s)?`<li>${esc(s[0])}<span class="st">${s[1]}분</span></li>`:`<li>${esc(s)}</li>`).join('')}</ol>`;
+ return `<article class="rc"><h3>${esc(r.name)}</h3><div class="tm">${esc(r.src)}${r.time?' · '+esc(r.time):''}${r.sv?' · '+r.sv+'인분':''}${r.why?' · '+esc(r.why):''}</div>
   <div class="chips">${(r.uses||[]).map(u=>`<span class="chip ${hot.has(u)?'hot':''}">${esc(u)}</span>`).join('')}${(r.missing||[]).map(m=>`<span class="chip miss">+ ${esc(m)}</span>`).join('')}</div>
-  <details><summary>만드는 법 보기</summary>${r.parts?`<p class="note">재료: ${esc(r.parts)}</p>`:''}<ol>${(r.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol></details>
+  <details><summary>재료와 만드는 법 보기</summary>${ingHtml}${stepHtml}</details>
   ${/레시피$/.test(r.src)?`<a class="ext" href="${mkLink(r.name)}" target="_blank" rel="noopener">만개의레시피에서 '${esc(r.name)}' 더 보기 →</a>`:''}</article>`;
 }
 function readyCards(){
