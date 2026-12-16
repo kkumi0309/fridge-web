@@ -1,5 +1,5 @@
 // 앱 화면만 캐시해서 빨리 열리게 합니다. 데이터(Supabase)와 /api는 항상 인터넷에서 가져옵니다.
-const CACHE = 'fridge-v2';
+const CACHE = 'fridge-v3';
 const SHELL = ['/', '/index.html', '/app.js', '/config.js', '/manifest.webmanifest', '/recipes.json',
   '/icons/icon-192.png'];
 

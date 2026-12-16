@@ -11,7 +11,7 @@ const cfg=window.FRIDGE_CONFIG||{};
 if(!cfg.SUPABASE_URL||cfg.SUPABASE_URL.includes('여기에')){document.body.innerHTML='<p style="padding:24px;font:16px sans-serif">config.js에 Supabase 주소와 키를 넣어 주세요. (README 참고)</p>';throw new Error('config')}
 const sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 let session=null,hh=null,chan=null;
-const show=v=>{for(const id of ['authView','hhView','appView'])$('#'+id).hidden=id!==v;$('#stats').hidden=v!=='appView';$('#hdActs').hidden=v!=='appView'};
+const show=v=>{for(const id of ['authView','hhView','appView'])$('#'+id).hidden=id!==v;for(const id of ['stats','hdActs','tabbar','fab'])$('#'+id).hidden=v!=='appView'};
 function sync(t,bad){const s=$('#sync');s.textContent=t;s.style.color=bad?'#ffd0d0':''}
 const toRow=it=>({id:it.id,household_id:hh.id,kind:it.kind,name:it.name,qty:it.qty,total:it.full,unit:it.unit||null,place:it.place,buy:it.buy||null,exp:it.exp||null,memo:it.memo||null,updated_at:new Date().toISOString(),updated_by:session.user.id});
 const fromRow=r=>({id:r.id,kind:r.kind,name:r.name,qty:r.qty==null?null:+r.qty,full:r.total==null?null:+r.total,unit:r.unit||'',place:r.place,buy:r.buy||'',exp:r.exp||'',memo:r.memo||''});
@@ -74,23 +74,25 @@ const kindOf=i=>i.kind||'재료';
 function cls(d){return d===null?'none':d<0?'over':d<=3?'soon':''}
 function ddText(d){return d===null?'기한 없음':d<0?`${-d}일 지남`:d===0?'오늘까지':'D-'+d}
 function fmtQ(n){return n==null||n===''?'':(+n%1?(+n).toFixed(1):+n)}
+const md=s=>{if(!s)return'';const[,m,d]=s.split('-');return `${+m}/${+d}`};
+function quickHTML(){const have=new Set(Object.values(items).map(i=>i.name));return QUICK.filter(n=>!have.has(n)).slice(0,14).map(n=>`<button type="button" data-quick="${esc(n)}">+ ${esc(n)}</button>`).join('')}
 function render(){
  const all=Object.values(items);
- $('#sTotal').textContent=all.length;
- $('#sSoon').textContent=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d>=0&&d<=3}).length;
- $('#sOver').textContent=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d<0}).length;
- $('#kinds').innerHTML=KINDS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===kind}">${k}${k==='전체'?'':' '+all.filter(i=>kindOf(i)===k).length}</button>`).join('');
- $('#tabs').innerHTML=PLACES.map(p=>`<button type="button" data-p="${p}" aria-pressed="${p===place}">${p}</button>`).join('');
+ const soon=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d>=0&&d<=3}).length,over=all.filter(i=>{const d=dleft(i.exp);return d!==null&&d<0}).length;
+ $('#sTotal').textContent=all.length;$('#sSoon').textContent=soon;$('#sOver').textContent=over;
+ $('#sSoonB').classList.toggle('alert',soon>0);$('#sOverB').classList.toggle('alert',over>0);
+ $('#kinds').innerHTML=KINDS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===kind}">${k==='레토르트·간편식'?'간편식':k}<small>${k==='전체'?all.length:all.filter(i=>kindOf(i)===k).length}</small></button>`).join('');
+ $('#tabs').innerHTML=PLACES.map(p=>{const n=p==='임박'?soon+over:p==='전체'?0:all.filter(i=>(i.place||'냉장')===p).length;return `<button type="button" data-p="${p}" aria-pressed="${p===place}">${p==='임박'?'⚠️ 임박·지남':p}${n?`<small>${n}</small>`:''}</button>`}).join('');
  const q=$('#q').value.trim();
- let l=all.filter(i=>(kind==='전체'||kindOf(i)===kind)&&(place==='전체'||(place==='임박'?(dleft(i.exp)!==null&&dleft(i.exp)<=3):i.place===place))&&(!q||i.name.includes(q)));
+ let l=all.filter(i=>(kind==='전체'||kindOf(i)===kind)&&(place==='전체'||(place==='임박'?(dleft(i.exp)!==null&&dleft(i.exp)<=3):(i.place||'냉장')===place))&&(!q||i.name.includes(q)));
  l.sort((a,b)=>(dleft(a.exp)??1e4)-(dleft(b.exp)??1e4)||a.name.localeCompare(b.name,'ko'));
- if(!l.length){$('#list').innerHTML=`<div class="empty">${all.length?'조건에 맞는 재료가 없어요.':'아직 등록한 게 없어요. <b>+ 추가</b>로 재료, 완성 요리, 레토르트를 넣어보세요.'}</div>`;return}
+ if(!l.length){$('#list').innerHTML=all.length?`<div class="empty"><p>조건에 맞는 게 없어요.</p><button type="button" data-reset>필터 지우기</button></div>`:`<div class="empty"><p><b>냉장고가 비어 있어요.</b><br>자주 넣는 재료를 눌러 바로 넣거나, 아래 <b>+ 추가</b>로 직접 적어 보세요.</p><div class="quick">${quickHTML()}</div></div>`;return}
  $('#list').innerHTML=l.map(i=>{
   const d=dleft(i.exp),full=+i.full||+i.qty||0,pct=full?Math.max(0,Math.min(100,(+i.qty||0)/full*100)):0;
-  return `<div class="it ${cls(d)}" data-id="${esc(i.id)}">
-   <div class="nm" data-act="edit">${esc(i.name)}${kindOf(i)!=='재료'?`<span class="kd">${esc(kindOf(i))}</span>`:''}</div><div class="dd">${ddText(d)}</div>
-   <div class="qty"><button type="button" data-act="minus" aria-label="${esc(i.name)} 하나 줄이기">−</button><span class="q">${esc(fmtQ(i.qty))} ${esc(i.unit||'')}</span><button type="button" data-act="plus" aria-label="${esc(i.name)} 하나 늘리기">+</button><span class="meter" title="남은 비율 ${Math.round(pct)}%"><i style="width:${pct}%"></i></span><button type="button" data-act="edit">수정</button></div>
-   <div class="meta"><span>${esc(i.place||'냉장')}</span><span>넣은 날 ${esc(i.buy||'-')}</span>${i.exp?`<span>유통기한 ${esc(i.exp)}</span>`:''}${i.memo?`<span>${esc(i.memo)}</span>`:''}</div></div>`}).join('');
+  const meta=[i.place||'냉장',i.buy?md(i.buy)+' 넣음':'',i.exp?'기한 '+md(i.exp):'',i.memo].filter(Boolean).map(esc).join(' · ');
+  return `<div class="it ${cls(d)}" data-id="${esc(i.id)}" data-act="edit" role="button" tabindex="0" aria-label="${esc(i.name)} 수정">
+   <div><div class="nm">${esc(i.name)}${kindOf(i)!=='재료'?`<span class="kd">${kindOf(i)==='레토르트·간편식'?'간편식':esc(kindOf(i))}</span>`:''}</div><div class="meta">${meta}</div></div><div class="dd">${ddText(d)}</div>
+   <div class="qty"><button type="button" data-act="minus" aria-label="${esc(i.name)} 줄이기">−</button><span class="q">${esc(fmtQ(i.qty))}${esc(i.unit||'')}</span><button type="button" data-act="plus" aria-label="${esc(i.name)} 늘리기">+</button><span class="meter${pct<=25?' low':''}" title="남은 비율 ${Math.round(pct)}%"><i style="width:${pct}%"></i></span></div></div>`}).join('')+(all.length<6&&!q&&quickHTML()?`<div class="empty" style="padding-top:12px"><p style="font-size:14px">자주 넣는 재료 — 누르면 바로 들어가요</p><div class="quick">${quickHTML()}</div></div>`:'');
 }
 
 // ---- events ----
@@ -98,6 +100,8 @@ $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('#kinds').addEventListener('click',e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;render()}});
 $('#q').addEventListener('input',render);
 $('#list').addEventListener('click',e=>{
+ const qb=e.target.closest('[data-quick]');if(qb){quickAdd(qb.dataset.quick);return}
+ if(e.target.closest('[data-reset]')){kind='전체';place='전체';$('#q').value='';render();return}
  const b=e.target.closest('[data-act]');if(!b)return;
  const it=items[b.closest('.it').dataset.id];if(!it)return;
  const a=b.dataset.act;
@@ -105,23 +109,59 @@ $('#list').addEventListener('click',e=>{
  else{const step=['g','ml'].includes(it.unit)?50:1;const n=Math.max(0,(+it.qty||0)+(a==='plus'?step:-step));
   if(n===0&&a==='minus'){toast(`${it.name} 다 썼어요 · 목록에서 뺐습니다`,{...it});del(it.id)}else put({...it,qty:n})}
 });
-const dlg=$('#dlg');
-function openDlg(it){
- editing=it||null;$('#dlgT').textContent=it?'수정하기':'추가하기';$('#fKind').value=it?kindOf(it):(kind==='전체'?'재료':kind);$('#fDel').style.visibility=it?'visible':'hidden';
- $('#fName').value=it?.name||'';$('#fQty').value=it?.qty??'';$('#fUnit').value=it?.unit||'';$('#fFull').value=it?.full??'';
- $('#fPlace').value=it?.place||'냉장';$('#fBuy').value=it?.buy||today();$('#fExp').value=it?.exp||'';$('#fMemo').value=it?.memo||'';
- dlg.showModal();$('#fName').focus();
+// 이름으로 단위·보관·유통기한 자동 채우기 (흔한 재료 기준, 직접 바꿀 수 있음)
+const GUESS=[['김치','통','냉장',60],['대파','단','냉장',7],['쪽파','단','냉장',5],['양파','개','실온',30],['감자','개','실온',21],['고구마','개','실온',21],['당근','개','냉장',14],['애호박','개','냉장',7],['호박','개','냉장',7],['오이','개','냉장',7],['양배추','통','냉장',14],['배추','통','냉장',14],['무','개','냉장',14],['콩나물','봉','냉장',3],['숙주','봉','냉장',3],['시금치','단','냉장',4],['깻잎','묶음','냉장',5],['상추','봉','냉장',5],['팽이버섯','봉','냉장',7],['버섯','팩','냉장',5],['청양고추','개','냉장',10],['고추','개','냉장',10],['파프리카','개','냉장',7],['브로콜리','개','냉장',5],['토마토','개','냉장',7],['다진마늘','g','냉장',14],['마늘','통','냉장',14],['생강','개','냉장',14],
+['순두부','봉','냉장',5],['연두부','개','냉장',5],['두부','모','냉장',5],['계란','개','냉장',21],['달걀','개','냉장',21],['우유','L','냉장',7],['요거트','개','냉장',10],['치즈','장','냉장',30],['버터','개','냉장',60],
+['삼겹살','g','냉장',3],['목살','g','냉장',3],['돼지고기','g','냉장',3],['소고기','g','냉장',3],['다진고기','g','냉장',2],['닭가슴살','g','냉장',2],['닭','g','냉장',2],['스팸','캔','실온',365],['햄','개','냉장',14],['소시지','개','냉장',14],['베이컨','팩','냉장',10],['어묵','봉','냉장',7],['참치','캔','실온',365],
+['새우','봉','냉동',90],['오징어','마리','냉동',60],['고등어','마리','냉동',60],['연어','g','냉장',2],['떡국떡','봉','냉동',90],['떡','봉','냉장',5],['만두','봉','냉동',180,'레토르트·간편식'],['교자','봉','냉동',180,'레토르트·간편식'],['냉동','봉','냉동',90,'레토르트·간편식'],['햇반','개','실온',180,'레토르트·간편식'],['라면','봉','실온',150,'레토르트·간편식'],['즉석','개','실온',180,'레토르트·간편식'],
+['사과','개','냉장',21],['바나나','송이','실온',5],['딸기','팩','냉장',4],['귤','개','실온',10],['레몬','개','냉장',21]];
+const QUICK=['대파','양파','계란','두부','삼겹살','김치','감자','당근','애호박','콩나물','우유','버섯','햄','햇반'];
+const guess=n=>{n=String(n||'').replace(/\s/g,'');return n?GUESS.find(g=>specOk(n,g[0])&&n.includes(g[0])):null};
+const addDays=k=>{const d=pd(today());d.setDate(d.getDate()+k);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const newId=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function quickAdd(name){const g=guess(name);put({id:newId(),kind:g?.[4]||'재료',name,qty:1,full:1,unit:g?.[1]||'개',place:g?.[2]||'냉장',buy:today(),exp:g?addDays(g[3]):'',memo:'',updated:Date.now()});toast(`${name} 넣었어요${g?` · 기한 ${md(addDays(g[3]))}로 짐작`:''}`)}
+const dlg=$('#dlg');let touched={};
+function setSeg(seg,inp,v){$(inp).value=v;for(const b of $(seg).children)b.setAttribute('aria-checked',b.dataset.v===v)}
+for(const[seg,inp]of[['#fKindSeg','#fKind'],['#fPlaceSeg','#fPlace']]){for(const b of $(seg).children)b.setAttribute('role','radio');$(seg).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setSeg(seg,inp,b.dataset.v);touched[inp]=1})}
+function expUI(){const v=$('#fExp').value,d=dleft(v);$('#fExpTxt').textContent=v?`${md(v)} (${ddText(d)})`:'없음';for(const b of $('#fExpQ').children)b.setAttribute('aria-pressed',b.dataset.e===''?!v:(v&&addDays(+b.dataset.e)===v)?'true':'false')}
+$('#fExpQ').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#fExp').value=b.dataset.e===''?'':addDays(+b.dataset.e);touched.exp=1;expUI()});
+$('#fExp').addEventListener('input',()=>{touched.exp=1;expUI()});
+$('#fUnit').addEventListener('input',()=>touched.unit=1);
+$('.step').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const u=$('#fUnit').value.trim(),st=['g','ml'].includes(u)?50:1;$('#fQty').value=Math.max(0,(+$('#fQty').value||(b.dataset.q>0?0:1))+st*b.dataset.q)});
+function applyGuess(){
+ if(editing)return;const g=guess($('#fName').value);
+ $('#fHint').hidden=!g;if(!g)return;
+ if(!touched.unit)$('#fUnit').value=g[1];if(!touched['#fPlace'])setSeg('#fPlaceSeg','#fPlace',g[2]);if(!touched.exp){$('#fExp').value=addDays(g[3]);expUI()}if(g[4]&&!touched['#fKind'])setSeg('#fKindSeg','#fKind',g[4]);
+ $('#fHint').textContent=`보통 ${g[2]} 보관, 약 ${g[3]>=30?Math.round(g[3]/30)+'달':g[3]>=7?Math.round(g[3]/7)+'주':g[3]+'일'} 가요. 단위·기한을 채워 뒀어요 (바꿔도 돼요).`;
 }
-$('#addBtn').addEventListener('click',()=>openDlg());
-$('#fCancel').addEventListener('click',()=>dlg.close());
-$('#frm').addEventListener('submit',e=>{
- e.preventDefault();const name=$('#fName').value.trim();if(!name)return;
+$('#fName').addEventListener('input',()=>{applyGuess();$('#fQuick').hidden=!!$('#fName').value||!!editing});
+$('#fQuick').addEventListener('click',e=>{const b=e.target.closest('[data-quick]');if(!b)return;$('#fName').value=b.dataset.quick;applyGuess();$('#fQuick').hidden=true;$('#fQty').focus()});
+function openDlg(it){
+ editing=it||null;touched={};$('#dlgT').textContent=it?'수정하기':'추가하기';$('#fDel').hidden=!it;$('#fAgain').hidden=!!it;
+ setSeg('#fKindSeg','#fKind',it?kindOf(it):(kind==='전체'?'재료':kind));setSeg('#fPlaceSeg','#fPlace',it?.place||(place==='냉동'||place==='실온'?place:'냉장'));
+ $('#fName').value=it?.name||'';$('#fQty').value=it?.qty??'';$('#fUnit').value=it?.unit||'';$('#fFull').value=it?.full??'';
+ $('#fBuy').value=it?.buy||today();$('#fExp').value=it?.exp||'';$('#fMemo').value=it?.memo||'';$('#fMore').open=!!(it?.memo);
+ $('#fHint').hidden=true;$('#fQuick').innerHTML=QUICK.map(n=>`<button type="button" data-quick="${esc(n)}">${esc(n)}</button>`).join('');$('#fQuick').hidden=!!it;expUI();
+ dlg.showModal();if(!it&&matchMedia('(min-width:601px)').matches)$('#fName').focus();
+}
+$('#addBtn').addEventListener('click',()=>openDlg());$('#fab').addEventListener('click',()=>openDlg());
+$('#fX').addEventListener('click',()=>dlg.close());
+function save(){
+ const name=$('#fName').value.trim();if(!name){$('#fName').reportValidity();return false}
  const qty=$('#fQty').value===''?1:+$('#fQty').value,full=$('#fFull').value===''?(editing?.full&&editing.full>=qty?editing.full:qty):+$('#fFull').value;
- put({kind:$('#fKind').value,id:editing?.id||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name,qty,full,unit:$('#fUnit').value.trim(),place:$('#fPlace').value,buy:$('#fBuy').value,exp:$('#fExp').value,memo:$('#fMemo').value.trim(),updated:Date.now()});
- dlg.close();
-});
+ put({kind:$('#fKind').value,id:editing?.id||newId(),name,qty,full,unit:$('#fUnit').value.trim(),place:$('#fPlace').value,buy:$('#fBuy').value,exp:$('#fExp').value,memo:$('#fMemo').value.trim(),updated:Date.now()});
+ return true;
+}
+$('#frm').addEventListener('submit',e=>{e.preventDefault();if(save()){dlg.close();if(!editing)toast(`${$('#fName').value.trim()} 넣었어요`)}});
+$('#fAgain').addEventListener('click',()=>{const n=$('#fName').value.trim();if(save()){openDlg();toast(`${n} 넣었어요 · 다음 것을 적어 주세요`)}});
 $('#fDel').addEventListener('click',()=>{if(!editing)return;toast(`${editing.name} 삭제됨`,{...editing});del(editing.id);dlg.close()});
-function toast(msg,restore){undo=restore;$('#tMsg').textContent=msg;$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',6000)}
+$('#list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.it')){e.preventDefault();e.target.click()}});
+$('#stats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;place=b.dataset.f;kind='전체';$('#q').value='';render();setTab('fridge');$('#invPanel').scrollIntoView({behavior:'smooth',block:'start'})});
+function setTab(t){document.body.dataset.tab=t;for(const x of $('#tabbar').children){if(x.dataset.t===t)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')}
+ if(t==='rec'&&!$('#recipes').children.length&&Object.keys(items).length)$('#recBtn').click();scrollTo(0,0)}
+$('#tabbar').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
+document.body.dataset.tab='fridge';
+function toast(msg,restore){undo=restore;$('#tUndo').hidden=!restore;$('#tMsg').textContent=msg;$('#toast').style.display='flex';clearTimeout(tTimer);tTimer=setTimeout(()=>$('#toast').style.display='none',6000)}
 $('#tUndo').addEventListener('click',()=>{if(undo)put(undo);undo=null;$('#toast').style.display='none'});
 
 // ---- recipes: 기본 레시피 DB + 식약처 레시피 DB (API 비용 없음) ----
@@ -208,5 +248,6 @@ $('#recBtn').addEventListener('click',async()=>{
  try{await loadRecipes();recList=scoreAll($('#rType').value,$('#rTime').value);recPage=0;showRecs()}
  finally{busy=false;$('#recBtn').textContent='냉장고 재료로 요리 추천받기'}
 });
+for(const id of ['#rType','#rTime'])$(id).addEventListener('change',()=>{if($('#recipes').children.length)$('#recBtn').click()});
 render();
 }
